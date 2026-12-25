@@ -1,0 +1,507 @@
+'use strict';
+
+const $ = (s) => document.querySelector(s);
+const state = { tab: 'attach', images: [], selected: '', endpoint: '' };
+
+/* ---------- 配置信息 ---------- */
+fetch('/api/config')
+  .then((r) => r.json())
+  .then((c) => {
+    $('#meta').innerHTML =
+      `模型 <b>${escapeHtml(c.model)}</b>` +
+      (c.visionModel && c.visionModel !== c.model ? ` · 视觉 <b>${escapeHtml(c.visionModel)}</b>` : '') +
+      ` · 接口 ${escapeHtml(c.baseURL)} · 密钥 ` +
+      (c.hasKey ? '<span style="color:#2fbf71">已配置</span>' : '<span style="color:#e5534b">未配置</span>');
+    $('#autoClick').checked = !!c.autoClick;
+    $('#autoSubmit').checked = !!c.autoSubmit;
+    $('#autoAdvance').checked = !!c.autoAdvance;
+    if (c.maxPages) $('#maxPages').value = c.maxPages;
+    if (c.pageDelayMs) $('#pageDelay').value = c.pageDelayMs;
+    if (c.clickMode && $('#clickMode')) $('#clickMode').value = c.clickMode;
+    if (c.recognizeMode && $('#recognizeMode')) $('#recognizeMode').value = c.recognizeMode;
+    state.endpoint = c.attachURL || 'http://127.0.0.1:9222';
+    $('#endpoint').value = state.endpoint;
+    if (c.hasKey === false) {
+      $('#status').innerHTML = '<span class="err">未检测到 API 密钥：请编辑 config.json 填写 apiKey 后重启服务。</span>';
+    } else if (c.hasVisionKey === false) {
+      $('#status').innerHTML = '<span class="err">未配置视觉模型密钥：图片模式需要 vision.apiKey（网址/网页模式可退回文本解析）。</span>';
+    }
+  })
+  .catch(() => {});
+
+/* ---------- 标签页 ---------- */
+document.querySelectorAll('.tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.tab = btn.dataset.tab;
+    $('#pane-attach').classList.toggle('hidden', state.tab !== 'attach');
+    $('#pane-url').classList.toggle('hidden', state.tab !== 'url');
+    $('#pane-image').classList.toggle('hidden', state.tab !== 'image');
+    if (state.tab === 'attach' && !$('#tabs').dataset.loaded) refreshTabs();
+  });
+});
+
+/* ---------- 已打开的标签页 ---------- */
+$('#refresh').addEventListener('click', refreshTabs);
+$('#diag').addEventListener('click', runDiagnose);
+$('#endpoint').addEventListener('change', () => {
+  state.endpoint = $('#endpoint').value.trim() || 'http://127.0.0.1:9222';
+  refreshTabs();
+});
+
+/** 诊断：看清页面上到底有什么可点的东西（翻页点不动时用） */
+async function runDiagnose() {
+  const box = $('#diagOut');
+  box.hidden = false;
+  box.textContent = '诊断中…';
+  try {
+    const q =
+      '/api/diagnose?endpoint=' +
+      encodeURIComponent(state.endpoint) +
+      '&match=' +
+      encodeURIComponent(state.selected || '');
+    const res = await fetch(q);
+    const data = await res.json();
+    if (!data.ok) {
+      box.textContent = '诊断失败：' + (data.error || '未知错误');
+      return;
+    }
+    const info = data.info;
+    const lines = [];
+    lines.push('网址：' + info.url);
+    lines.push('标题：' + info.title);
+    lines.push('视口：' + info.viewport.w + '×' + info.viewport.h + '，页面高 ' + info.scroll.h);
+    lines.push('选项输入框：' + info.inputs + ' 个');
+    lines.push('');
+    if (!info.buttons.length) {
+      lines.push('⚠ 没找到任何「下一题 / 提交」按钮。');
+    } else {
+      lines.push('可点的按钮：');
+      for (const b of info.buttons) {
+        lines.push(
+          `  [${b.kind}] <${b.tag}> "${b.text}"  @(${b.x},${b.y}) ${b.w}×${b.h}` +
+            (b.disabled ? ' 已禁用' : '') +
+            (b.cls ? '  .' + b.cls.split(/\s+/)[0] : '')
+        );
+      }
+    }
+    if (info.canvases.length) {
+      lines.push('');
+      lines.push('⚠ 页面有 canvas（内容画在画布上，DOM 里读不到）：');
+      info.canvases.forEach((c) => lines.push(`  ${c.w}×${c.h} .${c.cls}`));
+    }
+    if (info.iframes.length) {
+      lines.push('');
+      lines.push('⚠ 页面有 iframe（题目可能在里面）：');
+      info.iframes.forEach((f) => lines.push(`  ${f.w}×${f.h} ${f.src}`));
+    }
+    box.textContent = lines.join('\n');
+  } catch (e) {
+    box.textContent = '诊断失败：' + e.message;
+  }
+}
+
+async function refreshTabs() {
+  const box = $('#tabs');
+  box.innerHTML = '<div class="hint">连接中…</div>';
+  try {
+    const res = await fetch('/api/tabs?endpoint=' + encodeURIComponent(state.endpoint));
+    const data = await res.json();
+    if (!data.ok) {
+      box.innerHTML =
+        `<div class="err">${escapeHtml(data.error || '连接失败')}</div>` +
+        `<div class="hint">启动方式：<code>npm run open-browser</code></div>`;
+      return;
+    }
+    if (!data.tabs.length) {
+      box.innerHTML = '<div class="hint">浏览器里没有可用的页面，请先打开题目页。</div>';
+      return;
+    }
+    box.dataset.loaded = '1';
+    box.innerHTML = data.tabs
+      .map((t, i) => {
+        const host = (() => { try { return new URL(t.url).host; } catch (_) { return ''; } })();
+        // 浏览器自带页（Edge 的新标签页是 https://ntp.msn.cn/edge/ntp?...）也列出来，
+        // 但标灰并禁止选中——不然用户会以为「我明明开着页面，怎么没有」。
+        const cls = t.junk ? 'tabrow junk' : 'tabrow';
+        const tag = t.junk ? '<span class="jtag">浏览器页</span>' : '';
+        return `<div class="${cls}" data-url="${escapeHtml(t.url)}" data-junk="${t.junk ? '1' : ''}">
+          <span class="idx">${i + 1}</span>
+          <span class="t" title="${escapeHtml(t.url)}">${escapeHtml(t.title || '(无标题)')}</span>
+          <span class="host">${escapeHtml(host)}${tag}</span>
+        </div>`;
+      })
+      .join('');
+    box.querySelectorAll('.tabrow').forEach((row) => {
+      row.addEventListener('click', () => {
+        if (row.dataset.junk === '1') {
+          setStatus('这是浏览器自带的页面（新标签页/空白页），不是题目页。请在浏览器里打开题目页后再点「刷新标签页」。');
+          return;
+        }
+        box.querySelectorAll('.tabrow').forEach((r) => r.classList.remove('sel'));
+        row.classList.add('sel');
+        state.selected = row.dataset.url;
+        setStatus('已选择：' + state.selected.slice(0, 90));
+      });
+    });
+
+    const usable = data.tabs.filter((t) => !t.junk);
+    if (!usable.length) {
+      box.insertAdjacentHTML(
+        'beforeend',
+        '<div class="hint">现在只有浏览器自带的页面。请在浏览器里打开题目页，然后点上面的「刷新标签页」。</div>'
+      );
+    } else if (data.picked && data.reason !== 'match') {
+      const hit = [...box.querySelectorAll('.tabrow')].find((r) => r.dataset.url === data.picked);
+      if (hit) hit.classList.add('sel');
+      state.selected = data.picked;
+    }
+  } catch (e) {
+    box.innerHTML = `<div class="err">${escapeHtml(e.message)}</div>`;
+  }
+}
+
+/* ---------- 图片选择 ---------- */
+const drop = $('#drop');
+const fileInput = $('#files');
+drop.addEventListener('click', () => fileInput.click());
+drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', (e) => {
+  e.preventDefault();
+  drop.classList.remove('over');
+  addFiles(Array.from(e.dataTransfer.files || []));
+});
+fileInput.addEventListener('change', () => {
+  addFiles(Array.from(fileInput.files || []));
+  fileInput.value = '';
+});
+
+function addFiles(files) {
+  files.filter((f) => f.type.startsWith('image/')).forEach((f) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result);
+      state.images.push({ name: f.name, mime: f.type || 'image/png', dataUrl, base64: dataUrl.split(',')[1] });
+      renderThumbs();
+    };
+    reader.readAsDataURL(f);
+  });
+}
+
+function renderThumbs() {
+  $('#thumbs').innerHTML = state.images
+    .map(
+      (im, i) =>
+        `<div style="position:relative"><img src="${im.dataUrl}" title="${escapeHtml(im.name)}">` +
+        `<button data-i="${i}" class="rm" style="position:absolute;top:-6px;right:-6px;border-radius:50%;width:18px;height:18px;border:none;background:#e5534b;color:#fff;cursor:pointer;line-height:1;font-size:11px">×</button></div>`
+    )
+    .join('');
+  $('#thumbs').querySelectorAll('.rm').forEach((b) =>
+    b.addEventListener('click', () => {
+      state.images.splice(Number(b.dataset.i), 1);
+      renderThumbs();
+    })
+  );
+}
+
+/* ---------- 提交 ---------- */
+$('#go').addEventListener('click', async () => {
+  const url = $('#url').value.trim();
+  if (state.tab === 'attach' && !state.selected) return setStatus('请先在列表里选择一个已打开的页面', true);
+  if (state.tab === 'url' && !url) return setStatus('请先填写题目页面网址', true);
+  if (state.tab === 'image' && !state.images.length) return setStatus('请先选择题目图片', true);
+
+  const body = {
+    url: state.tab === 'url' ? url : '',
+    attach: state.tab === 'attach' ? state.endpoint : '',
+    pageMatch: state.tab === 'attach' ? state.selected : '',
+    images: state.tab === 'image' ? state.images.map(({ base64, mime, name }) => ({ base64, mime, name })) : [],
+    autoClick: $('#autoClick').checked,
+    autoSubmit: $('#autoSubmit').checked,
+    autoAdvance: $('#autoAdvance').checked && state.tab !== 'image',
+    maxPages: Math.max(1, Number($('#maxPages').value) || 60),
+    pageDelayMs: Math.max(300, Number($('#pageDelay').value) || 1200),
+    clickMode: ($('#clickMode') && $('#clickMode').value) || 'dom',
+    recognizeMode: ($('#recognizeMode') && $('#recognizeMode').value) || 'auto',
+    headless: !$('#showBrowser').checked,
+  };
+
+  $('#go').disabled = true;
+  $('#results').innerHTML = '';
+  setProgress(0);
+  setStatus('连接中…');
+
+  try {
+    const res = await fetch('/api/solve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const parts = buf.split('\n\n');
+      buf = parts.pop() || '';
+      for (const part of parts) {
+        const line = part.split('\n').find((l) => l.startsWith('data: '));
+        if (!line) continue;
+        let evt;
+        try { evt = JSON.parse(line.slice(6)); } catch (_) { continue; }
+        handleEvent(evt);
+      }
+    }
+  } catch (e) {
+    setStatus('请求失败：' + e.message, true);
+  } finally {
+    $('#go').disabled = false;
+  }
+});
+
+/* ---------- 监测模式 ---------- */
+
+let watching = false;
+let watchAbort = null;
+
+function setWatchBtn(on) {
+  watching = on;
+  const b = $('#watch');
+  if (!b) return;
+  b.classList.toggle('on', on);
+  b.textContent = on ? '停止实时监测' : '开始实时监测（只看答案，不点页面）';
+}
+
+$('#watch').addEventListener('click', async () => {
+  if (watching) {
+    watchAbort?.abort();
+    watchAbort = null;
+    setWatchBtn(false);
+    $('#watchStatus').textContent = '监测已停止。';
+    return;
+  }
+
+  const url = $('#url').value.trim();
+  if (state.tab === 'attach' && !state.selected) return setStatus('请先在列表里选择一个已打开的页面', true);
+  if (state.tab === 'url' && !url) return setStatus('请先填写题目页面网址', true);
+  if (state.tab === 'image') return setStatus('监测模式需要网页，不能用图片模式', true);
+
+  const body = {
+    url: state.tab === 'url' ? url : '',
+    attach: state.tab === 'attach' ? state.endpoint : '',
+    pageMatch: state.tab === 'attach' ? state.selected : '',
+    watch: true,
+    autoClick: false,
+    autoAdvance: false,
+    headless: !$('#showBrowser').checked,
+    watchIntervalMs: 2500,
+    watchOnce: !!($('#watchOnce') && $('#watchOnce').checked),
+    recognizeMode: ($('#recognizeMode') && $('#recognizeMode').value) || 'auto',
+  };
+
+  watchAbort = new AbortController();
+  setWatchBtn(true);
+  watchCount = 0;
+  $('#results').innerHTML = '';
+  $('#watchStatus').textContent = '正在启动监测…';
+  setProgress(0);
+
+  try {
+    const res = await fetch('/api/solve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: watchAbort.signal,
+    });
+    if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const parts = buf.split('\n\n');
+      buf = parts.pop() || '';
+      for (const part of parts) {
+        const line = part.split('\n').find((l) => l.startsWith('data: '));
+        if (!line) continue;
+        let evt;
+        try { evt = JSON.parse(line.slice(6)); } catch (_) { continue; }
+        if (evt.type === 'progress' && evt.stage === 'watch') {
+          if (evt.questions) renderWatch(evt.questions, evt.message);
+          else if (evt.message) $('#watchStatus').textContent = evt.message;
+          continue;
+        }
+        if (evt.type === 'progress' && evt.stage === 'ping') continue;
+        if (evt.message) $('#watchStatus').textContent = evt.message;
+        if (typeof evt.progress === 'number') setProgress(evt.progress);
+      }
+    }
+  } catch (e) {
+    if (e.name !== 'AbortError') $('#watchStatus').textContent = '监测中断：' + e.message;
+  } finally {
+    setWatchBtn(false);
+    watchAbort = null;
+    setProgress(0);
+  }
+});
+
+function handleEvent(evt) {  if (evt.type === 'progress' || evt.stage) {
+    if (evt.stage === 'watch' && Array.isArray(evt.questions)) {
+      // 监测模式：每识别出新的一页就刷新结果区，不覆盖进度条
+      renderWatch(evt.questions, evt.message);
+      return;
+    }
+    if (evt.message) setStatus(evt.message);
+    if (typeof evt.progress === 'number') setProgress(evt.progress);
+  }
+  if (evt.type === 'result') {
+    setProgress(1);
+    renderResult(evt.result);
+  }
+}
+
+function setStatus(msg, isErr) {
+  const el = $('#status');
+  el.textContent = msg || '';
+  el.className = 'status' + (isErr ? ' err' : '');
+}
+function setProgress(p) {
+  $('#bar').style.width = Math.round(Math.max(0, Math.min(1, p)) * 100) + '%';
+}
+
+/* ---------- 监测模式渲染 ---------- */
+
+let watchCount = 0;
+
+function renderWatch(questions, message) {
+  const box = $('#results');
+  if (!questions || !questions.length) {
+    setStatus(message || '本页没有识别到题目');
+    return;
+  }
+  watchCount++;
+  const stamp = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+  const cards = questions
+    .map((q, i) => {
+      const conf = Math.round((q.confidence || 0) * 100);
+      const picked = String(q.answer || '').toUpperCase().split('');
+      return `<div class="q">
+        <div class="head">
+          <div><span class="no">第 ${i + 1} 题</span>${q.multi ? ' <span class="badge multi">多选</span>' : ''} <span class="badge">置信度 ${conf}%</span></div>
+          <div class="ans">答案 ${escapeHtml(q.answer)}${q.answerText ? ' · ' + escapeHtml(q.answerText) : ''}</div>
+        </div>
+        <div class="stem">${escapeHtml(q.stem)}</div>
+        <div class="opts">
+          ${(q.options || [])
+            .map((o) => `<div class="opt ${picked.includes(o.label) ? 'correct' : ''}"><span class="lb">${escapeHtml(o.label)}</span><span>${escapeHtml(o.text)}</span></div>`)
+            .join('')}
+        </div>
+        ${q.reasoning ? `<div class="reason">${escapeHtml(q.reasoning)}</div>` : ''}
+      </div>`;
+    })
+    .join('');
+
+  box.innerHTML = `<div class="q watchcard">
+      <div class="head"><div>监测更新 #${watchCount} · ${questions.length} 道题</div><div class="badge ok">实时</div></div>
+      <div class="hint">${stamp} · 程序不会点击页面，选项和翻页由你自己操作</div>
+    </div>${cards}`;
+  setStatus(message || `已更新（${questions.length} 道题）`);
+}
+
+/* ---------- 结果渲染 ---------- */
+function renderResult(r) {
+  if (!r) return;
+  if (!r.ok) {
+    $('#results').innerHTML = `<div class="q"><div class="err">失败：${escapeHtml(r.error || '未知错误')}</div></div>`;
+    setStatus('失败', true);
+    return;
+  }
+  const clickedMap = new Map((r.clicked || []).map((c) => [c.index, c]));
+  const html = [];
+  const pages = Array.isArray(r.pages) ? r.pages : [];
+  html.push(
+    `<div class="q"><div class="head"><div>共 <b>${r.questions.length}</b> 道题${pages.length ? ` · 翻 ${pages.length} 页` : ''} · 用时 ${(r.elapsedMs / 1000).toFixed(1)}s` +
+      (r.mode === 'attach' ? ` · 已连接页面` : '') +
+      `</div><div class="badge ok">完成</div></div>` +
+      (r.url ? `<div class="hint">${escapeHtml(r.url)}</div>` : '') +
+      (r.screenshots?.length ? `<div class="hint">截图：${r.screenshots.map((s) => `<a href="/shots/${encodeURIComponent(s.split(/[\\/]/).pop())}" target="_blank">${s.split(/[\\/]/).pop()}</a>`).join(' · ')}</div>` : '') +
+      (r.warnings?.length ? `<div class="warnings">${r.warnings.map((w) => `<div>⚠ ${escapeHtml(w)}</div>`).join('')}</div>` : '') +
+      `</div>`
+  );
+
+  // 逐题模式下 clicked 的 index 是按页重置的，用 pages 里的数据来渲染
+  const renderOne = (q, globalNo, clickInfo) => {
+    const clickBadge = clickInfo
+      ? clickInfo.clicked
+        ? `<span class="badge ok">已点选 · ${escapeHtml(clickInfo.how)}</span>`
+        : `<span class="badge warn">未点选 · ${escapeHtml(clickInfo.how)}</span>`
+      : '';
+    const conf = Math.round((q.confidence || 0) * 100);
+    const picked = String(q.answer || '').toUpperCase().split('');
+    return `
+      <div class="q">
+        <div class="head">
+          <div><span class="no">第 ${globalNo} 题</span>${q.multi ? ' <span class="badge multi">多选</span>' : ''} <span class="badge">置信度 ${conf}%</span> ${clickBadge}</div>
+          <div class="ans">答案 ${escapeHtml(q.answer)}${q.answerText ? ' · ' + escapeHtml(q.answerText) : ''}</div>
+        </div>
+        <div class="stem">${escapeHtml(q.stem)}</div>
+        <div class="opts">
+          ${q.options
+            .map(
+              (o) =>
+                `<div class="opt ${picked.includes(o.label) ? 'correct' : ''}"><span class="lb">${escapeHtml(o.label)}</span><span>${escapeHtml(o.text)}</span></div>`
+            )
+            .join('')}
+        </div>
+        ${q.reasoning ? `<div class="reason">${escapeHtml(q.reasoning)}</div>` : ''}
+      </div>`;
+  };
+
+  if (pages.length) {
+    let no = 0;
+    pages.forEach((p) => {
+      const advanced = p.advanced;
+      const note = advanced
+        ? advanced.clicked
+          ? `点「${escapeHtml(advanced.text)}」翻页`
+          : `停止：${escapeHtml(advanced.reason || '')}`
+        : '';
+      html.push(`<div class="pagehead">— 第 ${p.page} 页${note ? ' · ' + note : ''} —</div>`);
+      p.questions.forEach((q, i) => {
+        no++;
+        html.push(renderOne(q, no, p.clicked[i]));
+      });
+    });
+  } else {
+    r.questions.forEach((q, i) => html.push(renderOne(q, i + 1, clickedMap.get(i + 1))));
+  }
+
+  $('#results').innerHTML = html.join('');
+  const totalHit = (r.clicked || []).filter((c) => c.clicked).length;
+  setStatus(
+    `完成：${pages.length ? `翻 ${pages.length} 页 / ` : ''}${r.questions.length} 道题` +
+      (r.clicked?.length ? `，点选 ${totalHit}/${r.clicked.length}` : '') +
+      (r.submit?.clicked ? `，已点「${r.submit.text}」提交` : '') +
+      `，用时 ${(r.elapsedMs / 1000).toFixed(1)}s`
+  );
+}
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/* 首次进入自动列出标签页 */
+refreshTabs();

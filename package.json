@@ -1,0 +1,23 @@
+{
+  "name": "quiz-solver",
+  "version": "2.3.1",
+  "private": true,
+  "description": "网页 / 图片选择题自动识别与推理作答工具（支持逐题自动下一题、视觉坐标点击）",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "cli": "node cli.js",
+    "open-browser": "node open-browser.js",
+    "test": "node test/e2e.js && node test/protocol.js && node test/truncation.js && node test/dedupe.js && node test/multi.js && node test/advance.js && node test/trusted.js && node test/overlay.js && node test/pixels.js && node test/visual.js && node test/recognize-mode.js && node test/pick.js && node test/iframe.js && node test/iframe-cross.js && node test/iframe-ext.js && node test/elradio.js && node test/watch.js && node test/watch-once.js && node test/watch-image.js && node test/watch-ext.js && node test/watch-edge.js && node test/watch-retry.js && node test/watch-lna.js && node test/watch-nav.js && node test/mathjax.js && node test/longpage.js && node test/longpage-srv.js && node test/longpage-align.js && node test/shot-cache.js && node test/shot-dedupe.js && node test/version.js && node test/attach.js && node test/extension.js",
+    "test:watch": "node test/watch.js && node test/watch-ext.js && node test/watch-edge.js && node test/ui-watch.js",
+    "test:ext": "node test/watch-ext.js && node test/watch-edge.js && node test/version.js && node test/extension.js",
+    "test:ui": "node test/ui-recognize-mode.js && node test/ui-watch-image.js && node test/ui-watch.js",
+    "test:edge": "node test/pick.js && node test/watch-edge.js && node test/ui-edge.js",
+    "check-ext": "node tools/check-ext.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "playwright-core": "^1.65.2"
+  }
+}

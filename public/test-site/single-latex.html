@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>含公式单选题（单题） - Quiz Solver 测试站</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="topbar">
+  <a href="index.html">← 返回</a>
+  <span class="title">含公式单选题（单题）</span>
+</div>
+<div class="content">
+  <div class="question">
+    <div class="q-head"><span class="q-type single">单选</span>第 1 题（共 1 题）</div>
+    <div class="stem">一元二次方程 <span class="math" data-tex="x^2-5x+6=0"></span> 的两个根是：</div>
+    <div class="options">
+      <label><input type="radio" name="q1" value="A"><span class="opt-text">A. <span class="math" data-tex="x=2"></span> 或 <span class="math" data-tex="x=3"></span></span></label>
+      <label><input type="radio" name="q1" value="B"><span class="opt-text">B. <span class="math" data-tex="x=1"></span> 或 <span class="math" data-tex="x=6"></span></span></label>
+      <label><input type="radio" name="q1" value="C"><span class="opt-text">C. <span class="math" data-tex="x=-2"></span> 或 <span class="math" data-tex="x=-3"></span></span></label>
+      <label><input type="radio" name="q1" value="D"><span class="opt-text">D. <span class="math" data-tex="x=-1"></span> 或 <span class="math" data-tex="x=-6"></span></span></label>
+    </div>
+  </div>
+  <button class="submit" type="button">提交</button>
+</div>
+<script src="vendor/katex/katex.min.js"></script>
+<script>
+document.querySelectorAll('.math').forEach(function (el) {
+  var tex = el.getAttribute('data-tex');
+  try { katex.render(tex, el, { throwOnError: false }); }
+  catch (e) { el.textContent = tex; }
+});
+</script>
+</body>
+</html>

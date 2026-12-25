@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>Canvas 试卷（DOM 里有干扰文本）</title>
+<style>
+  body { margin: 0; background: #1b1f24; color: #e6e8ee; font-family: "Microsoft YaHei", sans-serif; }
+  /* 题目画在 canvas 上；下面那段 .decoy 是干扰文本，用户看不见，但 DOM 抓得到 */
+  #decoy { display: none; }
+</style>
+</head>
+<body>
+<canvas id="cv" width="1280" height="900"></canvas>
+
+<!--
+  干扰文本：真实站点里常见的情况 ——
+  页面上有「历史题目」「缓存渲染」之类的内容，文本抓取会拿到它们，
+  但用户眼前真正要答的题在 canvas 里。
+  auto 模式会把这些当成题目（错的），image 模式只看截图（对的）。
+-->
+<div id="decoy">
+  1. 下列哪个是 CSS 中的定位属性？
+  A. display
+  B. position
+  C. float
+  D. clear
+
+  2. HTML 中用于插入图片的标签是？
+  A. &lt;img&gt;
+  B. &lt;image&gt;
+  C. &lt;pic&gt;
+  D. &lt;src&gt;
+</div>
+
+<script>
+// 真实题目（只画在 canvas 上）
+const BANK = [
+  {
+    stem: 'HTTP 协议默认使用的端口号是？',
+    options: ['21', '80', '443', '3306'],
+    answer: 1,
+  },
+  {
+    stem: '若 x + 3 = 10，则 x 等于？',
+    options: ['5', '6', '7', '13'],
+    answer: 2,
+  },
+  {
+    stem: '光合作用主要发生在植物细胞的哪个结构中？',
+    options: ['线粒体', '叶绿体', '细胞核', '液泡'],
+    answer: 1,
+  },
+];
+
+let idx = 0;
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+
+const OPT_X = 150;
+const OPT_Y0 = 260;
+const OPT_GAP = 90;
+
+function draw() {
+  ctx.fillStyle = '#1b1f24';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+
+  ctx.fillStyle = '#e6e8ee';
+  ctx.font = 'bold 26px "Microsoft YaHei", sans-serif';
+  ctx.fillText('在线测验（Canvas 渲染）', 40, 48);
+
+  ctx.font = '20px "Microsoft YaHei", sans-serif';
+  ctx.fillStyle = '#8b949e';
+  ctx.fillText(`第 ${idx + 1} / ${BANK.length} 题`, 1080, 48);
+
+  const q = BANK[idx];
+
+  ctx.fillStyle = '#e6e8ee';
+  ctx.font = '24px "Microsoft YaHei", sans-serif';
+  ctx.fillText(`${idx + 1}. ${q.stem}`, 120, 160);
+
+  ctx.font = '22px "Microsoft YaHei", sans-serif';
+  q.options.forEach((text, i) => {
+    const cy = OPT_Y0 + i * OPT_GAP;
+    // 选项圆圈
+    ctx.beginPath();
+    ctx.arc(OPT_X, cy, 13, 0, Math.PI * 2);
+    ctx.strokeStyle = '#6e7681';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // 字母
+    ctx.fillStyle = '#8b949e';
+    ctx.font = '18px "Microsoft YaHei", sans-serif';
+    ctx.fillText('ABCD'[i], OPT_X - 7, cy + 6);
+    // 选项文字
+    ctx.fillStyle = '#e6e8ee';
+    ctx.font = '22px "Microsoft YaHei", sans-serif';
+    ctx.fillText(text, OPT_X + 40, cy + 8);
+  });
+
+  // 底部按钮
+  const by = 760;
+  ctx.fillStyle = '#238636';
+  roundRect(120, by, 160, 52, 8);
+  ctx.fillStyle = '#fff';
+  ctx.font = '20px "Microsoft YaHei", sans-serif';
+  ctx.fillText('提交答案', 148, by + 34);
+
+  ctx.fillStyle = '#2f81f7';
+  roundRect(320, by, 160, 52, 8);
+  ctx.fillStyle = '#fff';
+  ctx.fillText(idx === BANK.length - 1 ? '完成' : '下一题', 348, by + 34);
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// 点「下一题」：纯 canvas 坐标判定
+cv.addEventListener('click', (e) => {
+  const rect = cv.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  if (x >= 320 && x <= 480 && y >= 760 && y <= 812) {
+    if (idx < BANK.length - 1) {
+      idx++;
+      draw();
+    }
+  }
+});
+
+draw();
+</script>
+</body>
+</html>

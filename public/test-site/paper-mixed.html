@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>整卷 · 混合题型 - Quiz Solver 测试站</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="topbar">
+  <a href="index.html">← 返回</a>
+  <span class="title">整卷 · 混合题型（10 题，含倒计时）</span>
+</div>
+<div class="content">
+  <div class="hint" style="display:flex;justify-content:space-between;align-items:center;gap:16px;">
+    <span>考试计时（超星式倒计时，每秒变化，用于测试「防重复识别」）</span>
+    <span id="timer" style="font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;">29' 59''</span>
+  </div>
+
+  <div class="question">
+    <div class="q-head"><span class="q-type single">单选</span>第 1 题（共 10 题）</div>
+    <div class="stem">中华人民共和国的首都是哪座城市？</div>
+    <div class="options">
+      <label><input type="radio" name="q1" value="A"><span class="opt-text">A. 北京</span></label>
+      <label><input type="radio" name="q1" value="B"><span class="opt-text">B. 上海</span></label>
+      <label><input type="radio" name="q1" value="C"><span class="opt-text">C. 广州</span></label>
+      <label><input type="radio" name="q1" value="D"><span class="opt-text">D. 深圳</span></label>
+    </div>
+  </div>
+
+  <div class="question">
+    <div class="q-head"><span class="q-type multi">多选</span>第 2 题（共 10 题）</div>
+    <div class="stem">下列城市中，属于中国直辖市的有哪些？</div>
+    <div class="options">
+      <label><input type="checkbox" name="q2" value="A"><span class="opt-text">A. 北京</span></label>
+      <label><input type="checkbox" name="q2" value="B"><span class="opt-text">B. 上海</span></label>
+      <label><input type="checkbox" name="q2" value="C"><span class="opt-text">C. 广州</span></label>
+      <label><input type="checkbox" name="q2" value="D"><span class="opt-text">D. 重庆</span></label>
+    </div>
+  </div>
+
+  <div class="question">
+    <div class="q-head"><span class="q-type single">单选</span>第 3 题（共 10 题）</div>
+    <div class="stem">“床前明月光”的作者是？</div>
+    <div class="options">
+      <label><input type="radio" name="q3" value="A"><span class="opt-text">A. 李白</span></label>
+      <label><input type="radio" name="q3" value="B"><span class="opt-text">B. 杜甫</span></label>
+      <label><input type="radio" name="q3" value="C"><span class="opt-text">C. 白居易</span></label>
+      <label><input type="radio" name="q3" value="D"><span class="opt-text">D. 王维</span></label>
+    </div>
+  </div>
+
+  <div class="question">
+    <div class="q-head"><span class="q-type judge">判断</span>第 4 题（共 10 题）</div>
+    <div class="stem">地球绕太阳公转一周约为一年。</div>
+    <div class="options">
+      <label><input type="radio" name="q4" value="A"><span class="opt-text">A. 对</span></label>
+      <label><input type="radio" name="q4" value="B"><span class="opt-text">B. 错</span></label>
+    </div>
+  </div>
+
+  <div class="question">
+    <div class="q-head"><span class="q-type single">单选</span>第 5 题（共 10 题）</div>
+    <div class="stem">水的化学式是？</div>
+    <div class="options">
+      <label><input type="radio" name="q5" value="A"><span class="opt-text">A. H₂O</span></label>
+      <label><input type="radio" name="q5" value="B"><span class="opt-text">B. CO₂</span></label>
+      <label><input type="radio" name="q5" value="C"><span class="opt-text">C. O₂</span></label>
+      <label><input type="radio" name="q5" value="D"><span class="opt-text">D. NaCl</span></label>
+    </div>
+  </div>
+
+  <div class="question">
+    <div class="q-head"><span class="q-type blank">填空</span>第 6 题（共 10 题）</div>
+    <div class="stem">一年有 <input class="blank-input" type="text" name="q6" placeholder="请填写"> 个月。</div>
+  </div>
+
+  <div class="question">
+    <div class="q-head"><span class="q-type single">单选</span>第 7 题（共 10 题）</div>
+    <div class="stem">太阳系中体积最大的行星是？</div>
+    <div class="options">
+      <label><input type="radio" name="q7" value="A"><span class="opt-text">A. 木星</span></label>
+      <label><input type="radio" name="q7" value="B"><span class="opt-text">B. 土星</span></label>
+      <label><input type="radio" name="q7" value="C"><span class="opt-text">C. 地球</span></label>
+      <label><input type="radio" name="q7" value="D"><span class="opt-text">D. 火星</span></label>
+    </div>
+  </div>
+
+  <div class="question">
+    <div class="q-head"><span class="q-type multi">多选</span>第 8 题（共 10 题）</div>
+    <div class="stem">下列属于可再生能源的有？</div>
+    <div class="options">
+      <label><input type="checkbox" name="q8" value="A"><span class="opt-text">A. 太阳能</span></label>
+      <label><input type="checkbox" name="q8" value="B"><span class="opt-text">B. 风能</span></label>
+      <label><input type="checkbox" name="q8" value="C"><span class="opt-text">C. 煤炭</span></label>
+      <label><input type="checkbox" name="q8" value="D"><span class="opt-text">D. 水能</span></label>
+    </div>
+  </div>
+
+  <div class="question">
+    <div class="q-head"><span class="q-type judge">判断</span>第 9 题（共 10 题）</div>
+    <div class="stem">光年是长度单位。</div>
+    <div class="options">
+      <label><input type="radio" name="q9" value="A"><span class="opt-text">A. 对</span></label>
+      <label><input type="radio" name="q9" value="B"><span class="opt-text">B. 错</span></label>
+    </div>
+  </div>
+
+  <div class="question">
+    <div class="q-head"><span class="q-type blank">填空</span>第 10 题（共 10 题）</div>
+    <div class="stem">光在真空中的传播速度约为 3×10⁸ <input class="blank-input" type="text" name="q10" placeholder="请填写">/秒。</div>
+  </div>
+
+  <button class="submit" type="button">提交</button>
+</div>
+<script>
+var total = 29 * 60 + 59;
+var el = document.getElementById('timer');
+function pad(n) { return String(n).padStart(2, '0'); }
+function render() { var m = Math.floor(total / 60), s = total % 60; el.textContent = pad(m) + "' " + pad(s) + "''"; }
+render();
+setInterval(function () { if (total > 0) { total--; render(); } }, 1000);
+</script>
+</body>
+</html>

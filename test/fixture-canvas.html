@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Canvas 试卷：DOM 里没有题目</title>
+<style>
+  html, body { margin:0; padding:0; background:#fff; }
+  #cv { display:block; }
+  /* 视觉模式验证：页面上没有任何题目 DOM，题目全画在 canvas 上 */
+</style>
+</head>
+<body>
+<canvas id="cv" width="1280" height="900"></canvas>
+<script>
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+
+const BANK = [
+  {
+    stem: '1. HTTP 协议默认使用的端口号是？',
+    opts: ['A. 21', 'B. 80', 'C. 443', 'D. 3306'],
+    // 每个选项的可点击区域（canvas 坐标）
+  },
+  {
+    stem: '2. 若 x + 3 = 10，则 x 等于？',
+    opts: ['A. 5', 'B. 6', 'C. 7', 'D. 8'],
+  },
+  {
+    stem: '3. 植物进行光合作用的主要场所是？',
+    opts: ['A. 线粒体', 'B. 叶绿体', 'C. 细胞核', 'D. 核糖体'],
+  },
+];
+
+let idx = 0;
+let picked = null;   // 选中的选项索引
+const OPT_Y0 = 200;
+const OPT_H = 62;
+const OPT_X = 120;
+const OPT_W = 760;
+
+function draw() {
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+
+  // 顶栏
+  ctx.fillStyle = '#2c3550';
+  ctx.fillRect(0, 0, cv.width, 64);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 22px "Microsoft YaHei", sans-serif';
+  ctx.fillText('在线测验（Canvas 渲染）', 40, 42);
+
+  // 进度
+  ctx.fillStyle = '#8a93a8';
+  ctx.font = '16px "Microsoft YaHei", sans-serif';
+  ctx.fillText(`第 ${idx + 1} / ${BANK.length} 题`, 1080, 42);
+
+  const q = BANK[idx];
+
+  // 题干
+  ctx.fillStyle = '#1d2438';
+  ctx.font = 'bold 26px "Microsoft YaHei", sans-serif';
+  ctx.fillText(q.stem, 120, 150);
+
+  // 选项
+  q.opts.forEach((text, i) => {
+    const y = OPT_Y0 + i * OPT_H;
+    const on = picked === i;
+    ctx.beginPath();
+    ctx.roundRect(OPT_X, y, OPT_W, OPT_H - 12, 10);
+    ctx.fillStyle = on ? '#e8efff' : '#f7f8fa';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = on ? '#3d6ff5' : '#d9dde6';
+    ctx.stroke();
+
+    // 单选圆圈
+    const cx = OPT_X + 32;
+    const cy = y + (OPT_H - 12) / 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = on ? '#3d6ff5' : '#b6bccb';
+    ctx.stroke();
+    if (on) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+      ctx.fillStyle = '#3d6ff5';
+      ctx.fill();
+    }
+
+    // 选项文字
+    ctx.fillStyle = '#1d2438';
+    ctx.font = '20px "Microsoft YaHei", sans-serif';
+    ctx.fillText(text, OPT_X + 62, cy + 7);
+  });
+
+  // 底部按钮
+  const bx = 120;
+  const by = 700;
+  // 提交
+  ctx.beginPath();
+  ctx.roundRect(bx, by, 140, 52, 8);
+  ctx.fillStyle = '#eef1f6';
+  ctx.fill();
+  ctx.fillStyle = '#4a5266';
+  ctx.font = '19px "Microsoft YaHei", sans-serif';
+  ctx.fillText('提交答案', bx + 30, by + 34);
+
+  // 下一题 / 完成
+  const last = idx === BANK.length - 1;
+  ctx.beginPath();
+  ctx.roundRect(bx + 180, by, 150, 52, 8);
+  ctx.fillStyle = last ? '#9aa4b8' : '#3d6ff5';
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 19px "Microsoft YaHei", sans-serif';
+  ctx.fillText(last ? '完成' : '下一题', bx + 180 + (last ? 48 : 40), by + 34);
+
+  // 记录按钮矩形，供点击判定
+  window.__rects = {
+    submit: { x: bx, y: by, w: 140, h: 52 },
+    next: { x: bx + 180, y: by, w: 150, h: 52 },
+    opts: q.opts.map((_, i) => ({ x: OPT_X, y: OPT_Y0 + i * OPT_H, w: OPT_W, h: OPT_H - 12 })),
+  };
+}
+
+// canvas 上处理点击 —— 完全靠坐标判定，没有 DOM 元素可点
+cv.addEventListener('click', (e) => {
+  const r = cv.getBoundingClientRect();
+  const x = e.clientX - r.left;
+  const y = e.clientY - r.top;
+  const R = window.__rects;
+  if (!R) return;
+
+  // 选项
+  R.opts.forEach((o, i) => {
+    if (x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h) {
+      picked = i;
+      window.__picked = i;
+      draw();
+    }
+  });
+
+  // 下一题
+  const n = R.next;
+  if (x >= n.x && x <= n.x + n.w && y >= n.y && y <= n.y + n.h) {
+    if (idx < BANK.length - 1) {
+      idx++;
+      picked = null;
+      window.__idx = idx;
+      draw();
+    } else {
+      window.__done = true;
+      ctx.fillStyle = 'rgba(0,0,0,.06)';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.fillStyle = '#1d2438';
+      ctx.font = 'bold 40px "Microsoft YaHei", sans-serif';
+      ctx.fillText('已完成', 520, 460);
+    }
+  }
+});
+
+window.__idx = 0;
+draw();
+</script>
+</body>
+</html>

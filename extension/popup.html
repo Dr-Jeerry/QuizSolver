@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>QuizSolver v2.3.1</title>
+<link rel="stylesheet" href="popup.css" />
+<link rel="stylesheet" href="vendor/katex/katex.min.css" />
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>QuizSolver v2.3.1</h1>
+    <div class="url" id="url">读取当前页面…</div>
+  </header>
+
+  <div class="row">
+    <label class="chk"><input type="checkbox" id="autoClick" checked /> 自动点选答案</label>
+    <label class="chk"><input type="checkbox" id="withShot" checked /> 附带截图识图</label>
+  </div>
+  <div class="row">
+    <label class="chk"><input type="checkbox" id="imageOnly" /> 识别只认截图（等同图片模式）</label>
+  </div>
+  <div class="row">
+    <label class="chk"><input type="checkbox" id="autoAdvance" /> 逐题作答（自动下一题）</label>
+    <label class="chk"><input type="checkbox" id="allowSubmit" /> 最后一题自动提交</label>
+  </div>
+  <div class="row">
+    <label class="chk"><input type="checkbox" id="useMouse" checked /> 真实鼠标点击（页面点不动时用）</label>
+  </div>
+  <div class="row">
+    <label class="chk"><input type="checkbox" id="visual" /> 视觉坐标模式（题目画在 canvas / 读不到 DOM 时用）</label>
+  </div>
+  <div class="row">
+    <label class="chk tiny">最多 <input type="number" id="maxPages" value="60" min="1" max="300" /> 题
+      <span class="hint2">（翻页后等 <input type="number" id="pageDelay" value="1200" min="300" max="10000" step="100" /> ms）</span>
+    </label>
+  </div>
+
+  <div class="row">
+    <label class="chk tiny">监测刷新间隔 <input type="number" id="watchInterval" value="2500" min="1200" max="30000" step="100" /> ms</label>
+  </div>
+  <div class="row">
+    <label class="chk"><input type="checkbox" id="watchOnce" /> 识别一次就停（识别出本页答案后不再自动刷新）</label>
+  </div>
+  <div class="row">
+    <label class="chk"><input type="checkbox" id="answerOnly" /> 仅答案模式（只显示题号与答案，隐藏题干/选项/解析）</label>
+  </div>
+
+  <!-- 当前网页配置：按域名保存，下次打开同一网站自动生效 -->
+  <details id="siteBox" class="sitebox">
+    <summary>当前网页配置（按网站保存）<span id="siteHost" class="sitehost"></span></summary>
+    <div class="sitebody">
+      <div class="row">
+        <label class="chk tiny">只抽页面里的这块（CSS 选择器）
+          <input type="text" id="rootSel" class="selinput" placeholder="留空 = 自动识别题目区域" />
+        </label>
+      </div>
+      <div class="row">
+        <label class="chk tiny">本站识别方式
+          <select id="siteMode">
+            <option value="auto">自动（截图 + 网页文字）</option>
+            <option value="image">只认截图（等同图片模式）</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <label class="chk tiny"><input type="checkbox" id="siteShot" checked /> 本站附带截图</label>
+        <label class="chk tiny">刷新间隔 <input type="number" id="siteInterval" value="2500" min="1200" max="30000" step="100" /> ms</label>
+      </div>
+      <div class="row">
+        <button id="siteSave" class="mini" type="button">保存本站配置</button>
+        <button id="siteReset" class="mini ghost" type="button">清除本站配置</button>
+      </div>
+      <div class="hint2" id="siteHint">慕课（icourse163）的公式是 MathJax 渲染的，默认会自动还原成 LaTeX；若题目在固定容器里，可填它的选择器（如 .u-questionItem）提高准确率。</div>
+    </div>
+  </details>
+
+  <!-- API 配置：自填 apikey / baseURL，预设 DeepSeek Platform 与同济 URL -->
+  <details id="apiBox" class="sitebox">
+    <summary>API 配置（模型服务）</summary>
+    <div class="sitebody">
+      <div class="row">
+        <label class="chk tiny">预设
+          <select id="apiPreset">
+            <option value="">自定义</option>
+            <option value="deepseek">DeepSeek Platform</option>
+            <option value="tongji">TongJi URL（同济）</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <label class="chk tiny">Base URL
+          <input type="text" id="apiBaseURL" class="selinput" placeholder="https://api.deepseek.com/v1" />
+        </label>
+      </div>
+      <div class="row">
+        <label class="chk tiny">API Key
+          <input type="password" id="apiKey" class="selinput" placeholder="sk-…（留空则不修改）" />
+        </label>
+      </div>
+      <div class="row">
+        <label class="chk tiny">模型
+          <input type="text" id="apiModel" class="selinput" placeholder="deepseek-chat" />
+        </label>
+      </div>
+      <div class="row">
+        <label class="chk tiny">大题回答风格
+          <textarea id="essayPrompt" class="selinput" rows="3" placeholder="例如：解题过程简洁、只写关键步骤和最终答案（留空使用默认完整解题过程）"></textarea>
+        </label>
+      </div>
+      <div class="row">
+        <button id="apiSave" class="mini" type="button">保存 API 配置</button>
+        <span class="hint2" id="apiStatus"></span>
+      </div>
+      <div class="hint2">支持 OpenAI 兼容（/chat/completions）与 Anthropic（/v1/messages）两种接口，按 Base URL / Key 前缀自动识别。保存后同时应用到识图与解题。</div>
+    </div>
+  </details>
+
+  <!-- 外观：主题 / 强调色 / 背景图片与透明度 -->
+  <details id="themeBox" class="sitebox">
+    <summary>外观（主题 · 背景）</summary>
+    <div class="sitebody">
+      <div class="row">
+        <label class="chk tiny">主题
+          <select id="themeMode">
+            <option value="dark">深色</option>
+            <option value="light">浅色</option>
+          </select>
+        </label>
+        <label class="chk tiny">强调色
+          <input type="color" id="themeAccent" value="#2f81f7" />
+        </label>
+      </div>
+      <div class="row">
+        <label class="chk tiny">背景图片
+          <input type="file" id="bgImage" accept="image/*" />
+        </label>
+        <button id="bgClear" class="mini ghost" type="button">清除</button>
+      </div>
+      <div class="row">
+        <label class="chk tiny">背景透明度
+          <input type="range" id="bgOpacity" min="0" max="100" value="100" />
+          <span id="bgOpacityVal" class="hint2" style="margin:0">100%</span>
+        </label>
+      </div>
+    </div>
+  </details>
+
+  <button id="watch" class="primary alt">开始实时监测（只看答案，不点页面）</button>
+  <div class="hint2" id="watchHint">监测开始后可以关掉这个弹窗，答案会浮在页面右下角；你自己点选项、翻页，程序跟着变。</div>
+
+  <hr class="sep" />
+
+  <button id="go" class="primary">识别并作答（自动点选）</button>
+  <div id="status" class="status"></div>
+  <div class="bar"><div id="bar" class="bar-in"></div></div>
+
+  <div id="results" class="results"></div>
+
+  <div class="verline">
+    <span id="ver">v-</span>
+    <span id="verWarn" class="verwarn" hidden>扩展已更新，请到扩展页点「重新加载」</span>
+  </div>
+</div>
+<script src="vendor/katex/katex.min.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

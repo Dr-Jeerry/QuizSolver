@@ -1,0 +1,53 @@
+{
+  "_说明": "复制为 config.json 后填写。任意 OpenAI 兼容服务均可（DeepSeek / 通义千问 / 智谱 / Moonshot / 本地 vLLM）。",
+  "_说明2": "识图与解题可分离：vision 用支持图片的模型，solver 用擅长推理的模型。不填则都复用下面的 baseURL/apiKey/model。",
+  "_说明3": "apiKey 可写明文，也可写 dsh:TONGJI_API_KEY（从 DSH 凭据文件读，不落盘明文）或 env:VAR_NAME（从环境变量读）。",
+  "_说明4": "recognizeMode：auto = 截图 + 网页文本互相补全（默认，最准）；image = 只认截图，等同图片模式（Canvas / iframe / DOM 读不到题时用）。",
+  "_说明5": "clickMode：dom = 读页面结构点选（默认）；visual = 截图定位坐标后点（题目画在 canvas 里、DOM 读不到时用）。",
+  "_说明6": "watchIntervalMs / maxWatchMs / watchOnce 是监测模式（只看答案，不点页面）的参数；autoAdvance / maxPages / pageDelayMs 是逐题模式（自动点下一题）的参数。",
+
+  "baseURL": "https://api.deepseek.com/v1",
+  "apiKey": "",
+  "model": "deepseek-chat",
+
+  "vision": {
+    "baseURL": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "apiKey": "",
+    "model": "qwen-vl-max"
+  },
+  "visionModel": "",
+
+  "solver": null,
+
+  "temperature": 0.2,
+  "maxTokens": 6000,
+  "timeoutMs": 90000,
+
+  "headless": true,
+  "browserChannel": "chrome",
+  "userDataDir": "",
+  "attachURL": "http://127.0.0.1:9222",
+  "slowMo": 0,
+
+  "autoClick": true,
+  "autoSubmit": false,
+  "autoAdvance": false,
+  "maxPages": 60,
+  "pageDelayMs": 1200,
+
+  "clickMode": "dom",
+  "recognizeMode": "auto",
+  "viewportWidth": 1280,
+  "viewportHeight": 900,
+  "visualJitter": 6,
+
+  "watchIntervalMs": 2500,
+  "maxWatchMs": 1800000,
+  "watchOnce": false,
+
+  "waitAfterLoadMs": 1500,
+  "maxScreenshotHeight": 6000,
+
+  "port": 7788,
+  "extraSystemPrompt": ""
+}

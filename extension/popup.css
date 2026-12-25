@@ -1,0 +1,141 @@
+/* QuizSolver popup 主题变量：深色为默认，浅色用 body[data-theme="light"] 覆盖。
+   自定义强调色 / 背景图片 / 透明度由 popup.js 直接改写根上的 CSS 变量。 */
+:root {
+  --bg: #0f1115;
+  --panel: #161b22;
+  --panel-alt: #12161c;
+  --input-bg: #0d1117;
+  --text: #e6e8eb;
+  --text-strong: #c9d1d9;
+  --text-mid: #a8b3bd;
+  --text-dim: #8b949e;
+  --text-faint: #6e7681;
+  --border: #21262d;
+  --border-strong: #30363d;
+  --accent: #2f81f7;
+  --accent-light: #58a6ff;
+  --green: #238636;
+  --green-ok: #3fb950;
+  --green-ok-dark: #1a7f37;
+  --red: #f85149;
+  --yellow: #d29922;
+  --yellow-bg: #9e6a03;
+  --bg-image: none;
+  --bg-opacity: 1;
+}
+body[data-theme="light"] {
+  --bg: #ffffff;
+  --panel: #f6f8fa;
+  --panel-alt: #f3f4f6;
+  --input-bg: #ffffff;
+  --text: #1f2328;
+  --text-strong: #0d1117;
+  --text-mid: #3f4752;
+  --text-dim: #59636e;
+  --text-faint: #818b98;
+  --border: #d1d9e0;
+  --border-strong: #b1bac4;
+  --accent: #0969da;
+  --accent-light: #0969da;
+  --green: #1a7f37;
+  --green-ok: #1a7f37;
+  --green-ok-dark: #1a7f37;
+  --red: #cf222e;
+  --yellow: #9a6700;
+  --yellow-bg: #9a6700;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  width: 380px;
+  font: 13px/1.5 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+  position: relative;
+}
+/* 背景图片：铺满并垫在内容下方，透明度可调 */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: var(--bg-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: var(--bg-opacity);
+  pointer-events: none;
+  z-index: 0;
+}
+.wrap { position: relative; z-index: 1; padding: 12px; }
+header h1 { font-size: 14px; margin: 0 0 4px; }
+.url { color: var(--text-dim); font-size: 11px; word-break: break-all; margin-bottom: 10px; }
+.row { display: flex; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; align-items: center; }
+.chk { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-strong); cursor: pointer; }
+button.primary {
+  width: 100%; padding: 9px; border: none; border-radius: 7px;
+  background: var(--accent); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+button.primary:disabled { opacity: .55; cursor: default; }
+.status { font-size: 12px; color: var(--text-dim); margin: 8px 0 4px; min-height: 16px; }
+.status.err { color: var(--red); }
+.bar { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.bar-in { height: 100%; width: 0; background: var(--accent); transition: width .25s; }
+.results { margin-top: 10px; max-height: 380px; overflow: auto; }
+.q { border: 1px solid var(--border); border-radius: 7px; padding: 8px 9px; margin-bottom: 8px; background: var(--panel); }
+.q .head { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--text-dim); margin-bottom: 5px; }
+.q .ans { color: var(--green-ok); font-weight: 600; }
+.q .stem { font-size: 12px; margin-bottom: 6px; color: var(--text); }
+.opt { font-size: 11.5px; padding: 2px 0; color: var(--text-mid); display: flex; gap: 6px; }
+.opt.correct { color: var(--green-ok); font-weight: 600; }
+.opt .lb { width: 14px; flex: none; }
+.reason { font-size: 11px; color: var(--text-faint); border-top: 1px dashed var(--border); margin-top: 6px; padding-top: 5px; }
+.badge { font-size: 10px; padding: 1px 5px; border-radius: 3px; }
+.badge.ok { background: var(--green-ok-dark); color: #fff; }
+.badge.warn { background: var(--yellow-bg); color: #fff; }
+.warnings { font-size: 11px; color: var(--yellow); margin-bottom: 8px; }
+.chk.tiny { font-size: 11px; color: var(--text-dim); }
+.chk.tiny input[type=number] {
+  width: 52px; padding: 2px 4px; margin: 0 2px;
+  background: var(--input-bg); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: 4px; font-size: 11px;
+}
+.hint2 { font-size: 11px; line-height: 1.45; margin: 6px 0 2px; color: var(--text-faint); }
+.pagehead { font-size: 11px; color: var(--accent-light); text-align: center; margin: 2px 0 8px; }
+
+button.primary.alt { background: var(--green); }
+button.primary.alt.on { background: var(--yellow-bg); }
+hr.sep { border: 0; border-top: 1px solid var(--border); margin: 12px 0; }
+
+/* 版本行 */
+.verline { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#ver { font-size: 11px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+#ver.old { color: var(--yellow); }
+.verwarn { font-size: 11px; color: var(--yellow); }
+
+/* 折叠区（站点配置 / API 配置 / 外观） */
+.sitebox { margin: 8px 0 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--panel-alt); }
+.sitebox > summary { cursor: pointer; padding: 6px 8px; font-size: 11.5px; color: var(--text-dim); list-style: none; }
+.sitebox > summary::-webkit-details-marker { display: none; }
+.sitebox > summary::before { content: '▸ '; }
+.sitebox[open] > summary::before { content: '▾ '; }
+.sitehost { color: var(--accent-light); font-size: 11px; margin-left: 4px; }
+.sitebody { padding: 6px 8px 8px; border-top: 1px solid var(--border); }
+.sitebody .row { margin-bottom: 7px; }
+.selinput {
+  width: 210px; padding: 2px 5px; background: var(--input-bg); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: 4px; font-size: 11px; font-family: Consolas, monospace;
+}
+select { background: var(--input-bg); color: var(--text); border: 1px solid var(--border-strong); border-radius: 4px; font-size: 11px; padding: 1px 3px; }
+textarea.selinput { font-family: inherit; resize: vertical; }
+button.mini { padding: 4px 9px; border-radius: 5px; border: 1px solid var(--border-strong); background: var(--green); color: #fff; font-size: 11px; cursor: pointer; }
+button.mini.ghost { background: transparent; color: var(--text-dim); }
+button.mini:disabled { opacity: .55; cursor: default; }
+
+/* 外观区控件 */
+input[type=color] {
+  width: 40px; height: 24px; padding: 0; border: 1px solid var(--border-strong);
+  border-radius: 4px; background: var(--input-bg); cursor: pointer;
+}
+input[type=range] { width: 120px; accent-color: var(--accent); }
+input[type=file] { font-size: 11px; color: var(--text-dim); width: 170px; }

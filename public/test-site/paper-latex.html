@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>整卷 · 数学公式 - Quiz Solver 测试站</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="topbar">
+  <a href="index.html">← 返回</a>
+  <span class="title">整卷 · 数学公式（6 题，含 LaTeX）</span>
+</div>
+<div class="content">
+  <div class="question">
+    <div class="q-head"><span class="q-type single">单选</span>第 1 题（共 6 题）</div>
+    <div class="stem">一元二次方程 <span class="math" data-tex="x^2-5x+6=0"></span> 的两个根是：</div>
+    <div class="options">
+      <label><input type="radio" name="q1" value="A"><span class="opt-text">A. <span class="math" data-tex="x=2"></span> 或 <span class="math" data-tex="x=3"></span></span></label>
+      <label><input type="radio" name="q1" value="B"><span class="opt-text">B. <span class="math" data-tex="x=1"></span> 或 <span class="math" data-tex="x=6"></span></span></label>
+      <label><input type="radio" name="q1" value="C"><span class="opt-text">C. <span class="math" data-tex="x=-2"></span> 或 <span class="math" data-tex="x=-3"></span></span></label>
+      <label><input type="radio" name="q1" value="D"><span class="opt-text">D. <span class="math" data-tex="x=-1"></span> 或 <span class="math" data-tex="x=-6"></span></span></label>
+    </div>
+  </div>
+
+  <div class="question">
+    <div class="q-head"><span class="q-type single">单选</span>第 2 题（共 6 题）</div>
+    <div class="stem">二次函数 <span class="math" data-tex="y=x^2+2x+1"></span> 的顶点坐标是：</div>
+    <div class="options">
+      <label><input type="radio" name="q2" value="A"><span class="opt-text">A. <span class="math" data-tex="(-1,0)"></span></span></label>
+      <label><input type="radio" name="q2" value="B"><span class="opt-text">B. <span class="math" data-tex="(1,0)"></span></span></label>
+      <label><input type="radio" name="q2" value="C"><span class="opt-text">C. <span class="math" data-tex="(0,1)"></span></span></label>
+      <label><input type="radio" name="q2" value="D"><span class="opt-text">D. <span class="math" data-tex="(-1,-1)"></span></span></label>
+    </div>
+  </div>
+
+  <div class="question">
+    <div class="q-head"><span class="q-type single">单选</span>第 3 题（共 6 题）</div>
+    <div class="stem">定积分 <span class="math" data-tex="\int_0^1 x\,dx"></span> 的值是：</div>
+    <div class="options">
+      <label><input type="radio" name="q3" value="A"><span class="opt-text">A. <span class="math" data-tex="\frac{1}{2}"></span></span></label>
+      <label><input type="radio" name="q3" value="B"><span class="opt-text">B. <span class="math" data-tex="1"></span></span></label>
+      <label><input type="radio" name="q3" value="C"><span class="opt-text">C. <span class="math" data-tex="2"></span></span></label>
+      <label><input type="radio" name="q3" value="D"><span class="opt-text">D. <span class="math" data-tex="0"></span></span></label>
+    </div>
+  </div>
+
+  <div class="question">
+    <div class="q-head"><span class="q-type single">单选</span>第 4 题（共 6 题）</div>
+    <div class="stem"><span class="math" data-tex="\sin 30^\circ"></span> 的值是：</div>
+    <div class="options">
+      <label><input type="radio" name="q4" value="A"><span class="opt-text">A. <span class="math" data-tex="\frac{1}{2}"></span></span></label>
+      <label><input type="radio" name="q4" value="B"><span class="opt-text">B. <span class="math" data-tex="\frac{\sqrt{3}}{2}"></span></span></label>
+      <label><input type="radio" name="q4" value="C"><span class="opt-text">C. <span class="math" data-tex="\frac{\sqrt{2}}{2}"></span></span></label>
+      <label><input type="radio" name="q4" value="D"><span class="opt-text">D. <span class="math" data-tex="1"></span></span></label>
+    </div>
+  </div>
+
+  <div class="question">
+    <div class="q-head"><span class="q-type single">单选</span>第 5 题（共 6 题）</div>
+    <div class="stem">函数 <span class="math" data-tex="f(x)=x^3"></span> 的导数是：</div>
+    <div class="options">
+      <label><input type="radio" name="q5" value="A"><span class="opt-text">A. <span class="math" data-tex="3x^2"></span></span></label>
+      <label><input type="radio" name="q5" value="B"><span class="opt-text">B. <span class="math" data-tex="x^2"></span></span></label>
+      <label><input type="radio" name="q5" value="C"><span class="opt-text">C. <span class="math" data-tex="3x"></span></span></label>
+      <label><input type="radio" name="q5" value="D"><span class="opt-text">D. <span class="math" data-tex="\frac{x^2}{3}"></span></span></label>
+    </div>
+  </div>
+
+  <div class="question">
+    <div class="q-head"><span class="q-type blank">填空</span>第 6 题（共 6 题）</div>
+    <div class="stem">虚数单位满足 <span class="math" data-tex="i^2 ="></span> <input class="blank-input" type="text" name="q6" placeholder="请填写">。</div>
+  </div>
+
+  <button class="submit" type="button">提交</button>
+</div>
+<script src="vendor/katex/katex.min.js"></script>
+<script>
+document.querySelectorAll('.math').forEach(function (el) {
+  var tex = el.getAttribute('data-tex');
+  try { katex.render(tex, el, { throwOnError: false }); }
+  catch (e) { el.textContent = tex; }
+});
+</script>
+</body>
+</html>

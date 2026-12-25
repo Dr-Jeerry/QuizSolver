@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>QuizSolver v2.3.1</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<header>
+  <h1>QuizSolver v2.3.1</h1>
+  <div class="meta" id="meta">读取配置…</div>
+</header>
+
+<main>
+  <section class="card">
+    <div class="tabs">
+      <button class="tab active" data-tab="attach">已打开的网页</button>
+      <button class="tab" data-tab="url">网址模式</button>
+      <button class="tab" data-tab="image">图片模式</button>
+    </div>
+
+    <div class="pane" id="pane-attach">
+      <label>浏览器调试端口</label>
+      <div class="row">
+        <input id="endpoint" type="text" placeholder="http://127.0.0.1:9222" />
+        <button id="refresh" class="ghost">刷新标签页</button>
+        <button id="diag" class="ghost">诊断页面</button>
+      </div>
+      <div id="tabs" class="tablist"><div class="hint">点「刷新标签页」列出当前已打开的页面。</div></div>
+      <pre id="diagOut" class="diagout" hidden></pre>
+      <p class="hint">
+        需要浏览器以调试端口启动。运行 <code>npm run open-browser</code> 会打开一个可附加的浏览器，
+        或者安装 <code>extension/</code> 目录下的浏览器扩展，直接在题目页面点一下。
+      </p>
+    </div>
+
+    <div class="pane hidden" id="pane-url">
+      <label>题目页面网址</label>
+      <input id="url" type="url" placeholder="https://example.com/quiz/123" />
+      <p class="hint">需登录的站点：在 config.json 设置 userDataDir 指向一个已登录的 Chrome 配置目录，并把 headless 设为 false。</p>
+    </div>
+
+    <div class="pane hidden" id="pane-image">
+      <label>题目图片（可多选 / 可拖拽）</label>
+      <div id="drop" class="drop">
+        <input id="files" type="file" accept="image/*" multiple hidden />
+        <span>点击或拖拽图片到这里</span>
+      </div>
+      <div id="thumbs" class="thumbs"></div>
+    </div>
+
+    <div class="options">
+      <label class="chk"><input type="checkbox" id="autoClick" checked /> 自动点选答案</label>
+      <label class="chk"><input type="checkbox" id="autoAdvance" /> 逐题作答（自动下一题）</label>
+      <label class="chk"><input type="checkbox" id="autoSubmit" /> 自动提交</label>
+      <label class="chk"><input type="checkbox" id="showBrowser" /> 显示浏览器窗口</label>
+    </div>
+
+    <div class="options sub">
+      <label class="chk tiny">识别方式
+        <select id="recognizeMode">
+          <option value="auto">截图 + 网页文本（默认，更准）</option>
+          <option value="image">只认截图（等同图片模式）</option>
+        </select>
+      </label>
+      <label class="chk tiny">点击方式
+        <select id="clickMode">
+          <option value="dom">DOM 结构（默认）</option>
+          <option value="visual">视觉坐标（题目画在 canvas 时用）</option>
+        </select>
+      </label>
+      <label class="chk tiny">最多翻 <input id="maxPages" type="number" value="60" min="1" max="300" /> 页</label>
+      <label class="chk tiny">翻页后等待 <input id="pageDelay" type="number" value="1200" min="300" max="10000" step="100" /> ms</label>
+    </div>
+
+    <label class="chk tiny"><input type="checkbox" id="watchOnce" /> 识别一次就停（识别出本页答案后结束监测）</label>
+    <button id="go" class="primary">开始识别并作答</button>
+    <button id="watch" class="primary alt">开始实时监测（只看答案，不点页面）</button>
+    <p class="hint" id="watchHint">
+      监测模式：程序每隔一会儿看一眼页面，题目变了就重新识别推理，答案显示在下面。
+      它<strong>不会点击页面上的任何东西</strong>——选项和翻页都由你自己操作。
+    </p>
+    <div id="watchStatus" class="status"></div>
+    <div id="status" class="status"></div>
+    <div class="bar"><div id="bar" class="bar-in"></div></div>
+  </section>
+
+  <section id="results" class="results"></section>
+</main>
+
+<script src="/app.js"></script>
+</body>
+</html>

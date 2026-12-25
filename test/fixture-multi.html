@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>离线测试：单选 + 多选</title>
+<style>
+  body { font-family: "Microsoft YaHei", sans-serif; max-width: 780px; margin: 40px auto; }
+  .q { border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin-bottom: 18px; }
+  .q h3 { margin: 0 0 12px; font-size: 15px; }
+  .opt { display: block; padding: 8px 10px; margin: 6px 0; border: 1px solid #eee; border-radius: 6px; cursor: pointer; }
+  .opt input { margin-right: 8px; }
+  #submit { padding: 10px 24px; }
+  #result { margin-top: 16px; font-weight: 600; color: #0a7d3c; }
+</style>
+</head>
+<body>
+<h2>计算机基础测验（含多选）</h2>
+<form id="f">
+  <div class="q" data-q="1">
+    <h3>1. 下列哪一项是 HTTP 协议默认使用的端口号？</h3>
+    <label class="opt"><input type="radio" name="q1" value="A" /> A. 21</label>
+    <label class="opt"><input type="radio" name="q1" value="B" /> B. 80</label>
+    <label class="opt"><input type="radio" name="q1" value="C" /> C. 443</label>
+    <label class="opt"><input type="radio" name="q1" value="D" /> D. 3306</label>
+  </div>
+
+  <div class="q" data-q="2">
+    <h3>2.（多选）下列哪些属于 HTTP 请求方法？</h3>
+    <label class="opt"><input type="checkbox" name="q2" value="A" /> A. GET</label>
+    <label class="opt"><input type="checkbox" name="q2" value="B" /> B. POST</label>
+    <label class="opt"><input type="checkbox" name="q2" value="C" /> C. PUT</label>
+    <label class="opt"><input type="checkbox" name="q2" value="D" /> D. FTP</label>
+  </div>
+
+  <div class="q" data-q="3">
+    <h3>3. 多选题：下列哪些是关系型数据库？</h3>
+    <label class="opt"><input type="checkbox" name="q3a" value="A" /> A. MySQL</label>
+    <label class="opt"><input type="checkbox" name="q3b" value="B" /> B. Redis</label>
+    <label class="opt"><input type="checkbox" name="q3c" value="C" /> C. Oracle</label>
+    <label class="opt"><input type="checkbox" name="q3d" value="D" /> D. HTML</label>
+  </div>
+
+  <div class="q" data-q="4">
+    <h3>4. 若 x + 3 = 10，则 x 的值为？</h3>
+    <label class="opt"><input type="radio" name="q4" value="A" /> A. 5</label>
+    <label class="opt"><input type="radio" name="q4" value="B" /> B. 6</label>
+    <label class="opt"><input type="radio" name="q4" value="C" /> C. 7</label>
+    <label class="opt"><input type="radio" name="q4" value="D" /> D. 8</label>
+  </div>
+
+  <button id="submit" type="button">提交答案</button>
+</form>
+<div id="result"></div>
+<script>
+  document.getElementById('submit').addEventListener('click', function () {
+    var out = [];
+    ['q1', 'q2', 'q3', 'q4'].forEach(function (g) {
+      var vals = [];
+      document.querySelectorAll('input:checked').forEach(function (el) {
+        if (el.name.indexOf(g) === 0) vals.push(el.value);
+      });
+      out.push(g + '=' + (vals.length ? vals.sort().join('') : '-'));
+    });
+    document.getElementById('result').textContent = '已提交：' + out.join(' ');
+  });
+</script>
+</body>
+</html>

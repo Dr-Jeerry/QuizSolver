@@ -1,0 +1,153 @@
+:root {
+  --bg: #0f1115;
+  --panel: #171a21;
+  --panel-2: #1e222b;
+  --line: #2a2f3a;
+  --text: #e6e9ef;
+  --muted: #9aa3b2;
+  --accent: #4f8cff;
+  --ok: #2fbf71;
+  --warn: #e0a92e;
+  --err: #e5534b;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.6 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+}
+header { padding: 22px 28px 6px; }
+h1 { margin: 0 0 6px; font-size: 20px; font-weight: 600; letter-spacing: .3px; }
+.meta { color: var(--muted); font-size: 12px; }
+main { max-width: 1000px; margin: 0 auto; padding: 12px 28px 60px; }
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px;
+}
+.tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+.tab {
+  background: transparent; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 8px;
+  padding: 7px 16px; cursor: pointer; font-size: 13px;
+}
+.tab.active { color: #fff; background: var(--panel-2); border-color: var(--accent); }
+
+label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+input[type=url], input[type=text] {
+  width: 100%; padding: 11px 13px; border-radius: 8px;
+  border: 1px solid var(--line); background: #0d0f14; color: var(--text);
+  font-size: 14px; outline: none;
+}
+input[type=url]:focus, input[type=text]:focus { border-color: var(--accent); }
+select {
+  padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line);
+  background: #0d0f14; color: var(--text); font-size: 12.5px; outline: none; cursor: pointer;
+}
+select:focus { border-color: var(--accent); }
+.hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+.hint code { background: #0d0f14; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; font-size: 11.5px; }
+.row { display: flex; gap: 8px; align-items: stretch; }
+.row input { flex: 1; }
+.ghost {
+  padding: 0 14px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--panel-2); color: var(--text); font-size: 13px; cursor: pointer; white-space: nowrap;
+}
+.ghost:hover { border-color: var(--accent); }
+.tablist { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow: auto; }
+.tabrow {
+  display: flex; align-items: center; gap: 10px; padding: 9px 11px;
+  border: 1px solid var(--line); border-radius: 8px; background: #0d0f14;
+  cursor: pointer; font-size: 13px;
+}
+.tabrow:hover { border-color: var(--accent); }
+.tabrow.sel { border-color: var(--accent); background: rgba(79,140,255,.12); }
+.tabrow .idx { color: var(--muted); font-size: 11px; width: 14px; flex: none; }
+.tabrow .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabrow .host { color: var(--muted); font-size: 11px; flex: none; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 浏览器自带页（Edge 的新标签页其实是 https://ntp.msn.cn/...）：列出来但不可选 */
+.tabrow.junk { opacity: .45; cursor: not-allowed; }
+.tabrow.junk:hover { border-color: var(--line); }
+.tabrow .jtag {
+  margin-left: 6px; padding: 1px 5px; border-radius: 4px;
+  border: 1px solid var(--line); font-size: 10px; color: var(--muted);
+}
+
+.drop {
+  border: 1px dashed var(--line); border-radius: 10px;
+  padding: 28px; text-align: center; color: var(--muted);
+  cursor: pointer; transition: .15s;
+}
+.drop:hover, .drop.over { border-color: var(--accent); color: var(--text); background: #131722; }
+.thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.thumbs img { height: 74px; border-radius: 6px; border: 1px solid var(--line); }
+
+.options { display: flex; flex-wrap: wrap; gap: 18px; margin: 16px 0 14px; }
+.chk { display: flex; align-items: center; gap: 7px; color: var(--text); font-size: 13px; margin: 0; cursor: pointer; }
+.chk input { accent-color: var(--accent); }
+
+.primary {
+  width: 100%; padding: 12px; border-radius: 9px; border: none;
+  background: var(--accent); color: #fff; font-size: 14px; font-weight: 600;
+  cursor: pointer;
+}
+.primary:disabled { opacity: .55; cursor: not-allowed; }
+.primary.alt { margin-top: 9px; background: #238636; }
+.primary.alt.on { background: #9e6a03; }
+.watchcard { border-left: 3px solid #238636; }
+.status { min-height: 20px; margin-top: 10px; color: var(--muted); font-size: 12.5px; }
+.bar { height: 3px; background: #0d0f14; border-radius: 2px; overflow: hidden; margin-top: 8px; }
+.bar-in { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+
+.results { margin-top: 18px; display: flex; flex-direction: column; gap: 12px; }
+.q {
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 12px; padding: 16px 18px;
+}
+.q .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.q .no { color: var(--muted); font-size: 12px; }
+.q .ans { color: var(--ok); font-weight: 700; font-size: 15px; }
+.q .stem { margin: 8px 0 10px; white-space: pre-wrap; }
+.opts { display: flex; flex-direction: column; gap: 6px; }
+.opt { padding: 7px 10px; border-radius: 7px; border: 1px solid transparent; background: var(--panel-2); display: flex; gap: 8px; }
+.opt .lb { color: var(--muted); min-width: 16px; }
+.opt.correct { border-color: var(--ok); background: rgba(47,191,113,.12); }
+.opt.correct .lb { color: var(--ok); font-weight: 700; }
+.reason { margin-top: 10px; color: var(--muted); font-size: 13px; border-left: 2px solid var(--line); padding-left: 10px; white-space: pre-wrap; }
+.badge { font-size: 11px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+.badge.ok { color: var(--ok); border-color: rgba(47,191,113,.4); }
+.badge.warn { color: var(--warn); border-color: rgba(224,169,46,.4); }
+.badge.multi { color: #7aa2ff; border-color: rgba(122,162,255,.45); }
+.err { color: var(--err); }
+.hidden { display: none; }
+.warnings { margin-top: 10px; font-size: 12.5px; color: var(--warn); }
+.warnings div { margin-top: 3px; }
+
+/* 逐题模式 */
+.pagehead { text-align: center; color: #7aa2ff; font-size: 12.5px; margin: 18px 0 8px; letter-spacing: .5px; }
+.options.sub { margin-top: -6px; }
+.chk.tiny { font-size: 12.5px; color: var(--muted); }
+.chk.tiny input[type=number] {
+  width: 66px; padding: 4px 6px; margin: 0 4px;
+  background: var(--panel-2); color: var(--text);
+  border: 1px solid var(--line); border-radius: 6px; font-size: 12.5px;
+}
+
+/* 诊断输出：等宽、可滚动 */
+.diagout {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  max-height: 300px;
+  overflow: auto;
+  background: #0b0d12;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: #b9c2d0;
+  font: 12px/1.65 "Cascadia Mono", Consolas, "Courier New", monospace;
+  white-space: pre;
+}
+.diagout[hidden] { display: none; }

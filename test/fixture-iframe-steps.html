@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>在线考试系统 · 第 3 章测验（逐题）</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Microsoft YaHei", sans-serif; background: #f5f6f8; color: #222; height: 100vh; display: flex; flex-direction: column; }
+  header { background: #1f3a5f; color: #fff; padding: 12px 20px; font-size: 15px; }
+  .main { flex: 1; display: flex; min-height: 0; }
+  aside { width: 210px; background: #fff; border-right: 1px solid #e3e5e8; padding: 16px; font-size: 13px; color: #555; }
+  aside h4 { margin: 0 0 10px; font-size: 13px; color: #888; font-weight: 500; }
+  aside p { margin: 6px 0; }
+  #timer { color: #d9534f; font-weight: 600; }
+  iframe { flex: 1; border: 0; background: #fff; }
+</style>
+</head>
+<body>
+<!-- 模拟真实考试站：顶栏 + 侧边栏在顶层，题目与「下一题」全在 iframe 里。
+     这是「实时监测经常识别不到题目」的典型结构。 -->
+<header>在线考试系统 · 第 3 章测验</header>
+<div class="main">
+  <aside>
+    <h4>考试须知</h4>
+    <p>共 3 题，限时 60 分钟</p>
+    <h4>题目导航</h4>
+    <p>剩余时间 <span id="timer">42:10</span></p>
+  </aside>
+  <iframe id="qframe" src="fixture-quiz-steps-inner.html"></iframe>
+</div>
+</body>
+</html>

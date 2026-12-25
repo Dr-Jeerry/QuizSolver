@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>长页（题目高度不整除视口）：分屏必须对齐题目边界</title>
+<style>
+  body { font: 15px/1.7 "Segoe UI", "Microsoft YaHei", sans-serif; max-width: 760px; margin: 0 auto; padding: 0 20px 240px; }
+  .top { position: sticky; top: 0; background: #fff; padding: 10px 0; z-index: 5; border-bottom: 1px solid #ddd; height: 36px; box-sizing: content-box; }
+  .q { border: 1px solid #d0d7de; border-radius: 10px; padding: 16px 20px; margin-bottom: 22px; }
+  .stem { font-weight: 600; margin-bottom: 8px; }
+  label { display: block; padding: 5px 8px; border-radius: 6px; cursor: pointer; }
+  label.sel { background: #ddf4e4; }
+  .tall { padding-bottom: 120px; }
+</style>
+</head>
+<body>
+<div class="top"><b>长页对齐测试：题目高度故意不规则</b> <span>（每屏必须完整包含题目）</span></div>
+<div id="bank"></div>
+
+<script>
+// 12 题，高度故意各不相同（有的题干长、有的选项多、有的留白高），
+// 用旧的「视口 − 160px」固定步长切屏时，每一屏都会切断题目。
+const BANK = [
+  { stem: '1. 设 $A$ 是 3 阶矩阵，$|A|=2$，则 $|2A|$ 等于？', options: ['4', '8', '16', '2'] },
+  { stem: '2. 下列各式中，哪一个是线性方程组 $Ax=0$ 有非零解的充要条件？', options: ['$r(A)<n$', '$r(A)=n$', '$|A|\\neq 0$', '$b=0$'], tall: true },
+  { stem: '3. 向量组 $\\alpha_1=(1,2,3)^T,\\alpha_2=(2,4,6)^T$ 的秩是？', options: ['1', '2', '3', '0'] },
+  { stem: '4. 设矩阵 $A=\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}$，则 $A^{-1}$ 的第一行第一列元素是？', options: ['-2', '2', '1/2', '-1/2'] },
+  { stem: '5. 下列哪些属于线性空间 $\\mathbb{R}^3$ 的子空间？（多选）', multi: true, options: ['过原点的平面', '不过原点的平面', '过原点的直线', '任意直线'] },
+  { stem: '6. 若 $\\alpha_1,\\alpha_2,\\alpha_3$ 线性无关，则下列向量组中线性无关的是？', options: ['$\\alpha_1+\\alpha_2,\\alpha_2+\\alpha_3,\\alpha_3+\\alpha_1$', '$\\alpha_1,2\\alpha_1,\\alpha_3$', '$\\alpha_1-\\alpha_2,\\alpha_2-\\alpha_1$', '$0,\\alpha_2,\\alpha_3$'], tall: true },
+  { stem: '7. 矩阵 $A$ 的特征值为 $1,2,3$，则 $\\operatorname{tr}(A)$ 等于？', options: ['6', '3', '1', '0'] },
+  { stem: '8. 下列哪个向量组是 $\\mathbb{R}^2$ 的一组基？', options: ['$(1,0),(0,1)$', '$(1,1),(2,2)$', '$(1,0),(0,0)$', '$(2,0),(4,0)$'] },
+  { stem: '9. 设 $A$ 为 $m\\times n$ 矩阵，$r(A)=r$，则齐次线性方程组 $Ax=0$ 的基础解系含多少个向量？', options: ['$n-r$', '$m-r$', '$n$', '$m$'], tall: true },
+  { stem: '10. 下列关于相似矩阵的说法正确的是？', options: ['有相同的特征值', '有相同的特征向量', '一定可交换', '一定有相同的元素'] },
+  { stem: '11. 二次型 $f(x_1,x_2)=x_1^2+2x_1x_2+x_2^2$ 的秩是？', options: ['1', '2', '0', '3'] },
+  { stem: '12. 下列哪些说法正确？（多选）', multi: true, options: ['实对称矩阵的特征值是实数', '实对称矩阵可正交对角化', '正交矩阵的行列式为 1', '可逆矩阵一定正交'] },
+];
+let html = '';
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+BANK.forEach((q, qi) => {
+  html += `<div class="card q${q.tall ? ' tall' : ''}" data-q="${qi}"><div class="stem">${esc(q.stem)}</div>` +
+    q.options.map((tx, oi) => `<label><input type="${q.multi ? 'checkbox' : 'radio'}" name="q${qi}" value="${'ABCD'[oi]}" /> ${'ABCD'[oi]}. ${esc(tx)}</label>`).join('') +
+    '</div>';
+});
+document.getElementById('bank').innerHTML = html;
+</script>
+</body>
+</html>

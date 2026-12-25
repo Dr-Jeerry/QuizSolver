@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz Solver 测试站</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="topbar">
+  <span class="title">🧪 Quiz Solver 测试站</span>
+</div>
+<div class="content">
+  <div class="intro">
+    <p><strong>用法：</strong>打开下面任一页面后，点击浏览器工具栏上的 <code>Quiz Solver</code> 扩展图标：</p>
+    <p>· <strong>「识别当前页面」</strong>（或快捷键 <code>Alt+Shift+S</code>）= 求解一次，可选自动点选；</p>
+    <p>· <strong>「开始监测」</strong>（或快捷键 <code>Alt+Shift+W</code>）= 实时浮层模式，页面内容变化时自动重新识别（可用「仅答案模式」只看答案）。</p>
+    <p>所有页面的题目均为单选/多选/判断/填空的标准 HTML（含真实可点击的 radio/checkbox/文本框），可直接用于验证自动点选与填空题「不自动填写」。</p>
+    <p class="note">本页仅作导航，不参与识别；参考答案见本页底部折叠区。</p>
+  </div>
+
+  <div class="section">单题（单独一题）</div>
+  <div class="grid">
+    <a class="card" href="single-choice.html"><h3><span class="tag" style="background:#3182ce">单选</span>单选题</h3><p>一页只有一道单选题</p></a>
+    <a class="card" href="single-multi.html"><h3><span class="tag" style="background:#805ad5">多选</span>多选题</h3><p>一页只有一道多选题</p></a>
+    <a class="card" href="single-judge.html"><h3><span class="tag" style="background:#38a169">判断</span>判断题</h3><p>一页只有一道判断题（对/错）</p></a>
+    <a class="card" href="single-blank.html"><h3><span class="tag" style="background:#dd6b20">填空</span>填空题</h3><p>一页只有一道填空题</p></a>
+    <a class="card" href="single-latex.html"><h3><span class="tag" style="background:#e53e3e">公式</span>含公式单选题</h3><p>题干/选项带 LaTeX 公式（KaTeX 渲染）</p></a>
+  </div>
+
+  <div class="section">整卷（多题一页）</div>
+  <div class="grid">
+    <a class="card" href="paper-mixed.html"><h3><span class="tag" style="background:#2b6cb0">混合</span>整卷 · 混合题型</h3><p>单选+多选+判断+填空 共 10 题，带超星式倒计时（测试防重复识别）</p></a>
+    <a class="card" href="paper-latex.html"><h3><span class="tag" style="background:#e53e3e">公式</span>整卷 · 数学公式</h3><p>6 道含 LaTeX 公式的题目</p></a>
+    <a class="card" href="paper-long.html"><h3><span class="tag" style="background:#718096">长卷</span>长卷 · 30 题</h3><p>超过一屏，测试长页截图与多题识别</p></a>
+  </div>
+
+  <details class="answer-key">
+    <summary>参考答案（点击展开，用于核对插件输出）</summary>
+    <pre>单题：
+  single-choice.html   1. A（北京）
+  single-multi.html    1. A、B、D（北京、上海、重庆）
+  single-judge.html    1. A（对）
+  single-blank.html    1. 10（十月）
+  single-latex.html    1. A（x=2 或 x=3）
+
+整卷 · 混合（paper-mixed.html）：
+  1 A（北京）  2 A、B、D（北京、上海、重庆）  3 A（李白）  4 A（对）
+  5 A（H₂O）  6 12（十二）  7 A（木星）  8 A、B、D（太阳能、风能、水能）
+  9 A（对）   10 米
+
+整卷 · 数学（paper-latex.html）：
+  1 A（x=2 或 x=3）  2 A（(-1,0)）  3 A（1/2）
+  4 A（1/2）  5 A（3x²）  6 -1
+
+整卷 · 长卷（paper-long.html，30 题）：
+  1 A  2 A  3 A  4 A  5 A  6 B（错）  7 A  8 千帕(kPa)  9 A  10 D（地动仪）
+  11 A（皮肤）  12 A（365天）  13 A、B、D（太阳能、风能、水能）  14 A（100℃）  15 A（对）
+  16 A（李白）  17 和  18 A（埃及）  19 A（脱氧核糖核酸）  20 A、B、C（红楼梦、西游记、水浒传）
+  21 A（3×10⁸ m/s）  22 A（对）  23 A（3.14）  24 千米(公里)  25 A（O型）
+  26 A（Apple）  27 A、B、D（胎生、哺乳、恒温）  28 A（水星）  29 B（错）  30 7（七）</pre>
+  </details>
+</div>
+</body>
+</html>
