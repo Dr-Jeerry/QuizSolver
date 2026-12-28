@@ -476,6 +476,7 @@
    * 拍完滚回用户原来的位置。**只滚动、不点击**。
    */
   const LONG_MAX_SEGMENTS = 30; // 最多拍这么多屏，防止超长页无限识别（v1.6.6 由 12 提到 30）
+  const LONG_SAME_RETRIES = 3; // 同一帧重试次数（慕课懒加载/重排时会短暂停在同一帧）
   const LONG_OVERLAP = 160; // 相邻两屏重叠的 CSS 像素
   const SHOT_GAP_MS = 600; // captureVisibleTab 每秒最多 2 次，留点余量
 
@@ -712,18 +713,60 @@
           actual = readScrollTop(sc);
         }
         if (Math.abs(actual - y) > 3) {
-          stuck = true;
-          if (shots.length) break; // 滚不动了：别把同一屏重复送 12 遍
+          // 有的站点滚动后会把位置弹回去/被重渲染打断：多等一会儿再设几次
+          let ok = false;
+          for (let k = 0; k < 3; k++) {
+            await settle(200);
+            setScrollTop(sc, y);
+            await settle();
+            actual = readScrollTop(sc);
+            if (Math.abs(actual - y) <= 3) { ok = true; break; }
+          }
+          if (!ok) {
+            stuck = true;
+            if (shots.length) break; // 滚不动了：别把同一屏重复送 12 遍
+          }
         }
-        const s = await shotWithRetry();
+        let s = await shotWithRetry();
+        // 画面和上一屏完全一样：**不一定是到底了**。
+        // 实测慕课长页滚到第 7 屏时，懒加载/MathJax 重排还没画完，这一帧和上一帧
+        // 一模一样（8 张图里最后两张哈希相同）→ 旧逻辑直接 break，后面 3 题全漏。
+        // 先重试几次（越等越久），并顺手看看页面高度有没有被懒加载撑长。
+        let sameTries = 0;
+        while (s && shots.length && hash64(s) === hash64(shots[shots.length - 1]) && sameTries < LONG_SAME_RETRIES) {
+          sameTries++;
+          sameShots++;
+          await settle(250 * sameTries);
+          const hNow = scrollerHeight(sc);
+          if (hNow > height) height = hNow;
+          // 有些站点滚动后会把位置弹回：重新设一次目标位置再拍
+          if (Math.abs(readScrollTop(sc) - y) > 3) { setScrollTop(sc, y); await settle(120); }
+          actual = readScrollTop(sc);
+          s = await shotWithRetry();
+        }
         if (s) {
-          // 画面完全一样（滚动被应用吞了）→ 再拍也是浪费钱
-          if (shots.length && hash64(s) === hash64(shots[shots.length - 1])) { sameShots++; break; }
-          shots.push(s);
+          if (shots.length && hash64(s) === hash64(shots[shots.length - 1])) {
+            // 重试后还是同一帧：高度没变才是真的滚不动/到底了
+            sameShots++;
+            const hNow = scrollerHeight(sc);
+            if (hNow > height) height = hNow;
+            else break;
+          } else {
+            shots.push(s);
+          }
         }
         const h2 = scrollerHeight(sc);
         if (h2 > height) height = h2; // 懒加载：滚下去后页面变长了
-        if (actual + sc.client >= height - 2) break;
+        if (actual + sc.client >= height - 2) {
+          // 到底了也可能只是「暂时到底」：懒加载常常要过一会儿才把后面的题插进来
+          let grew = false;
+          for (let k = 0; k < 4; k++) {
+            await settle(200);
+            const h3 = scrollerHeight(sc);
+            if (h3 > height) { height = h3; grew = true; break; }
+          }
+          if (!grew) break;
+        }
 
         // 下一屏：让第一道「没完整露出」的题正好从顶栏下方开始
         const boxes = questionBoxes(sc);
