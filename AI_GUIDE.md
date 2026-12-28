@@ -4,6 +4,8 @@
 > 项目根：`quiz-solver/`，版本见 `package.json`（当前 2.3.1）。运行环境：Windows + Node（本机 v24），唯一依赖 `playwright-core`（已装在本目录 `node_modules/`）。
 > 人类向文档在 `README.md`；本文件只写「AI 要执行需要知道的事」。
 
+如果你想进行 Pull Requests 相关动作。请阅读 PullRequestAttentions.md
+
 ## 0. 30 秒速查
 
 | 想做什么 | 命令 / 接口 |
