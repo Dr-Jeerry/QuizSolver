@@ -2,7 +2,7 @@
 
 > 浏览器扩展 + 本地服务：自动识别网页里的选择题 / 填空题 / 大题（解答题），推理出答案，并可在页面上自动作答或点选。
 
-![Version](https://img.shields.io/badge/version-2.3.1-blue)
+![Version](https://img.shields.io/badge/version-2.3.2-blue)
 ![Node](https://img.shields.io/badge/node-%E2%89%A5%2018-brightgreen)
 ![Platform](https://img.shields.io/badge/browser-Chrome%20%7C%20Edge-blue)
 
@@ -111,6 +111,15 @@ test/                回归测试（node test/<name>.js）
 ```
 
 ## 版本更新日志
+
+### v2.3.2（2026.12.28）
+
+Pull Requests from Dr-Jeerry
+- 修复慕课长页「有时刷不到最后一题」：长页逐屏截图时，若某一屏与上一屏画面完全相同，旧逻辑会直接当作「到底了」而 `break`，导致后面的题（实测第 13~15 题）全部漏识别，同一页有时 15 题、有时 10 题。
+  - 同一帧改为最多重试 3 次（间隔 250/500/750ms，重试期间重新对齐滚动位置）；重试后拿到新画面就继续往下拍，重试后仍同帧且页面高度没变才停止。重试次数记录在 `state._long.sameShots`。
+  - 滚动到底后先等最多 4×200ms，检查懒加载有没有把页面高度撑长；撑长就继续拍，不再一到底就收工。
+  - 滚动被页面弹回（滚不到位）改为重试 3 次（每次等 200ms 再设一次位置），仍滚不动才 `stuck=true` 停止。
+- 适用场景：慕课（icourse163）长页在滚动中段因懒加载 / MathJax 重排短暂停在上一帧、或滚到底后题目还要过一会儿才渲染出来。
 
 ### v2.3.1（2026.12.25）
 
