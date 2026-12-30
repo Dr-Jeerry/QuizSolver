@@ -286,7 +286,7 @@ async function recognizeAndSolve({ shots = [], text = '', cfg, llm, onEvent, war
   if (!questions.length) return [];
 
   onEvent?.({ stage: 'solve', message: `推理 ${questions.length} 道题…`, progress: 0.55 });
-  return llm.solveQuestions(questions);
+  return llm.solveQuestions(questions, { onEvent });
 }
 
 /**
@@ -644,7 +644,7 @@ async function run(opts) {
         return result;
       }
       onEvent?.({ stage: 'solve', message: `推理 ${questions.length} 道题…`, progress: 0.6 });
-      result.questions = await llm.solveQuestions(questions);
+      result.questions = await llm.solveQuestions(questions, { onEvent });
     } else {
       throw new Error('缺少输入：请提供网址、图片或已打开的页面');
     }

@@ -546,7 +546,7 @@ class LLM {
   }
 
   /** 文本题目 → 答案 + 推理。分片 + 有限并发求解，避免单次塞太多题导致输出截断。 */
-  async solveQuestions(questions) {
+  async solveQuestions(questions, opts = {}) {
     const SOLVE_BATCH = 5; // 每片最多几道题：推理模型逐题写 reasoning，太多会超 maxTokens 被截断
     const SOLVE_CONCURRENCY = 2; // 同时跑几片：太多会打满模型服务触发 429
 
@@ -671,7 +671,304 @@ class LLM {
     };
     await Promise.all(Array.from({ length: Math.min(SOLVE_CONCURRENCY, batches.length || 1) }, () => worker()));
 
-    return results.flat();
+    const solved = results.flat();
+    // 低置信度复核：默认关闭；开启后把 confidence 低于阈值的题交给多个模型独立重答，
+    // 按多数一致修改答案 / 提升置信度。复核失败不影响已得到的主答案。
+    if (this.cfg.review && this.cfg.review.enabled && !this.isMock) {
+      try {
+        return await this.reviewQuestions(solved, opts);
+      } catch (e) {
+        opts.onEvent?.({ stage: 'warn', message: '复核失败（已保留原答案）：' + e.message });
+        return solved;
+      }
+    }
+    return solved;
+  }
+
+  /** 复核用的 provider：字符串 = 模型名（复用 solver 配置），对象可独立指定 baseURL/apiKey/model */
+  reviewProvider(entry) {
+    const base = this.cfg.solver || {};
+    const o = typeof entry === 'string' ? { model: entry } : (entry || {});
+    return {
+      baseURL: o.baseURL || base.baseURL || this.cfg.baseURL,
+      apiKey: o.apiKey || base.apiKey || this.cfg.apiKey,
+      model: o.model || base.model || this.cfg.model,
+    };
+  }
+
+  /**
+   * 低置信度复核（多模型独立作答 + 多数表决）。
+   *
+   * - 只处理 confidence < review.threshold（或没有答案）的题，默认跳过解答题（essay）；
+   * - 每个复核模型独立作答，不把主答案给它看，避免被锚定；
+   * - 主模型答案 + 各复核模型答案一起投票：
+   *     · 严格多数（> total/2）→ 采用多数答案；
+   *     · 没有严格多数 → 让裁判模型（默认复用主模型）在候选答案中裁决；
+   *     · 裁判失败 → 保留主答案，把置信度降到 ≤0.5 并标 disputed。
+   * - 结果写到 q.review（changed / agree / total / votes / viaJudge / errors / 原答案）。
+   */
+  async reviewQuestions(questions, opts = {}) {
+    const cfg = this.cfg.review || {};
+    const onEvent = opts.onEvent;
+    if (!cfg.enabled) return questions;
+    const models = (Array.isArray(cfg.models) ? cfg.models : []).filter(Boolean);
+    if (!models.length) return questions;
+
+    const threshold = Number.isFinite(Number(cfg.threshold)) ? Number(cfg.threshold) : 0.75;
+    const maxQ = Math.max(1, Number(cfg.maxQuestions) || 20);
+    const includeEssay = !!cfg.includeEssay;
+    const candidates = questions.filter(
+      (q) => (includeEssay || q.type !== 'essay') && (!q.answer || Number(q.confidence || 0) < threshold)
+    );
+    if (!candidates.length) return questions;
+    const picked = candidates.slice(0, maxQ);
+
+    onEvent?.({
+      stage: 'solve',
+      message: `复核 ${picked.length} 道低置信度题（${models.length} 个模型）…`,
+      progress: 0.68,
+    });
+
+    const sys = [
+      '你是一位独立的复核老师。请独立解答每道题，不要参考任何已有答案（也不会给你）。',
+      '输出 JSON：{"answers":[{"index":1,"answer":"B","reasoning":"简明推理过程（2-5 句）","confidence":0.0-1.0}]}',
+      'index 与输入题号一一对应。',
+      '单选题（type="single"）：answer 是一个大写字母，例如 "B"；',
+      '多选题（type="multi"）：answer 是所有正确选项的字母连写，按字母升序，例如 "AC" 或 "ABD"，不要加分隔符；',
+      '填空题（type="blank"）：answer 只填最终答案（数值或结论），不要写推导过程；',
+      '解答题（type="essay"）：answer 是完整的解题过程 + 最终答案。',
+      '若无法确定，取最可能的答案并把 confidence 调低。',
+      this.cfg.extraSystemPrompt || '',
+    ].join('\n');
+
+    const payloadOf = (q, index) => ({
+      index,
+      stem: q.stem,
+      type: q.type === 'blank' ? 'blank' : q.type === 'essay' ? 'essay' : q.multi ? 'multi' : 'single',
+      options: (q.type === 'blank' || q.type === 'essay')
+        ? undefined
+        : (q.options || []).map((o) => `${o.label}. ${o.text}`),
+    });
+
+    // 每个模型按 5 题一批独立作答；模型之间并发，模型内部串行，避免打满限流。
+    const callModel = async (entry) => {
+      const provider = this.reviewProvider(entry);
+      const map = new Map(); // picked 下标 → 原始 answer 对象
+      for (let i = 0; i < picked.length; i += 5) {
+        const batch = picked.slice(i, i + 5);
+        const payload = batch.map((q, j) => payloadOf(q, i + j + 1));
+        const txt = await this.chat(
+          [{ role: 'system', content: sys }, { role: 'user', content: '题目：\n' + JSON.stringify(payload, null, 2) }],
+          { json: true, provider, temperature: cfg.temperature != null ? cfg.temperature : 0.3 }
+        );
+        const parsed = extractJSON(txt) || {};
+        const arr = Array.isArray(parsed.answers) ? parsed.answers : [];
+        batch.forEach((q, j) => {
+          const idx = i + j + 1;
+          const a = arr.find((x) => Number(x.index) === idx) || arr[j] || {};
+          map.set(i + j, a);
+        });
+      }
+      return map;
+    };
+
+    const settled = await Promise.allSettled(models.map((m) => callModel(m)));
+    const perQ = picked.map(() => ({ votes: [], errors: [] }));
+    settled.forEach((s, mi) => {
+      const name = typeof models[mi] === 'string' ? models[mi] : (models[mi].model || `reviewer-${mi + 1}`);
+      if (s.status === 'rejected') {
+        perQ.forEach((p) => p.errors.push(`${name}: ${String(s.reason?.message || s.reason).slice(0, 160)}`));
+        return;
+      }
+      perQ.forEach((p, qi) => {
+        const a = s.value.get(qi) || {};
+        const raw = String(a.answer == null ? '' : a.answer).trim();
+        if (!raw) {
+          p.errors.push(`${name}: 未返回有效答案`);
+          return;
+        }
+        p.votes.push({
+          model: name,
+          raw,
+          confidence: Math.max(0, Math.min(1, Number(a.confidence) || 0.6)),
+          reasoning: String(a.reasoning || '').trim(),
+        });
+      });
+    });
+
+    const primaryName = (this.cfg.solver && this.cfg.solver.model) || this.cfg.model || '主模型';
+    const judgeName = typeof cfg.judgeModel === 'string' ? cfg.judgeModel : (cfg.judgeModel?.model || primaryName);
+
+    const normKey = (q, raw) => {
+      if (q.type === 'blank' || q.type === 'essay') {
+        return String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim().toLowerCase();
+      }
+      let labels = toLabelList(raw, q.options || []);
+      if (!q.multi && labels.length > 1) labels = [labels[0]];
+      return labels.join('');
+    };
+    const displayOf = (q, raw) => {
+      if (q.type === 'blank' || q.type === 'essay') return String(raw == null ? '' : raw).trim();
+      let labels = toLabelList(raw, q.options || []);
+      if (!q.multi && labels.length > 1) labels = [labels[0]];
+      return labels.join('');
+    };
+
+    // 裁决：只在没有严格多数时调用一次，输入是各候选答案及其理由。
+    const judge = async (q, votes, distinctKeys) => {
+      const cands = distinctKeys.map((k) => {
+        const v = votes.find((x) => x.key === k);
+        return { answer: v.display, reasoning: v.reasoning || '', confidence: v.confidence, model: v.model };
+      });
+      const sysJ = [
+        '你是裁决老师。同一道题有几个模型的独立答案，它们可能不一致。',
+        '请比较它们的推理，独立判断最可能的正确答案。',
+        '输出 JSON：{"answers":[{"index":1,"answer":"B","reasoning":"简短说明为什么选它"}]}',
+        '单选题 answer 是一个大写字母；多选题是所有正确选项字母升序连写（如 AC）；填空题只填最终答案。',
+      ].join('\n');
+      const payload = [{
+        index: 1,
+        stem: q.stem,
+        type: q.type === 'blank' ? 'blank' : q.type === 'essay' ? 'essay' : q.multi ? 'multi' : 'single',
+        options: (q.type === 'blank' || q.type === 'essay')
+          ? undefined
+          : (q.options || []).map((o) => `${o.label}. ${o.text}`),
+        candidates: cands,
+      }];
+      const txt = await this.chat(
+        [{ role: 'system', content: sysJ }, { role: 'user', content: JSON.stringify(payload, null, 2) }],
+        { json: true, provider: cfg.judgeModel ? this.reviewProvider(cfg.judgeModel) : (this.cfg.solver || undefined) }
+      );
+      const parsed = extractJSON(txt) || {};
+      const a = (Array.isArray(parsed.answers) ? parsed.answers[0] : null) || parsed;
+      const key = normKey(q, a.answer);
+      return { key, answer: String(a.answer == null ? '' : a.answer).trim(), reasoning: String(a.reasoning || '').trim() };
+    };
+
+    for (let qi = 0; qi < picked.length; qi++) {
+      const q = picked[qi];
+      const bucket = perQ[qi];
+      const c0 = Number(q.confidence) || 0;
+      const primaryKey = normKey(q, q.answer);
+      const votes = [];
+      if (q.answer) {
+        votes.push({
+          model: primaryName,
+          key: primaryKey,
+          display: displayOf(q, q.answer),
+          answer: q.answer,
+          confidence: c0,
+          reasoning: q.reasoning || '',
+          primary: true,
+        });
+      }
+      for (const v of bucket.votes) {
+        const key = normKey(q, v.raw);
+        if (!key) continue;
+        votes.push({
+          model: v.model,
+          key,
+          display: displayOf(q, v.raw),
+          answer: q.type === 'blank' || q.type === 'essay' ? v.raw : key,
+          confidence: v.confidence,
+          reasoning: v.reasoning,
+        });
+      }
+      if (!votes.length) continue;
+      // 没有任何复核模型给出有效答案：不做表决，保留原答案与置信度（错误已记在 bucket.errors）
+      if (votes.length === 1) {
+        q.review = {
+          changed: false,
+          consensus: false,
+          viaJudge: false,
+          agree: 0,
+          total: 1,
+          originalAnswer: q.answer,
+          originalConfidence: c0,
+          votes: [{ model: primaryName, answer: q.answer, confidence: c0, primary: true }],
+          errors: bucket.errors.length ? bucket.errors : undefined,
+        };
+        continue;
+      }
+
+      const counts = new Map();
+      for (const v of votes) counts.set(v.key, (counts.get(v.key) || 0) + 1);
+      const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+      const topCount = ranked[0][1];
+      const total = votes.length;
+      let chosenKey = ranked[0][0];
+      let viaJudge = false;
+      let judgeReasoning = '';
+      let consensus = topCount > total / 2;
+
+      if (!consensus) {
+        if (cfg.judge !== false) {
+          try {
+            const j = await judge(q, votes, ranked.map((x) => x[0]));
+            if (j.key && counts.has(j.key)) {
+              chosenKey = j.key;
+              viaJudge = true;
+              judgeReasoning = j.reasoning;
+            } else {
+              bucket.errors.push(`裁判返回了不在候选中的答案：${String(j.answer).slice(0, 60)}`);
+            }
+          } catch (e) {
+            bucket.errors.push(`裁判失败: ${String(e.message || e).slice(0, 160)}`);
+          }
+        }
+        if (!viaJudge) {
+          // 没有裁判 / 裁判失败：保留主答案（如果它在并列里），否则取置信度最高的候选
+          if (primaryKey && counts.get(primaryKey) === topCount) chosenKey = primaryKey;
+          else {
+            const tie = votes.filter((v) => v.key === ranked[0][0]);
+            chosenKey = tie.sort((a, b) => b.confidence - a.confidence)[0].key;
+          }
+        }
+      }
+
+      const agree = counts.get(chosenKey) || 0;
+      const chosenVote = votes.find((v) => v.key === chosenKey);
+      const changed = chosenKey !== primaryKey;
+      const ratio = agree / total;
+
+      // 置信度：一致同意 → ≥0.95；≥3/4 同意 → ≥0.9；简单多数 → 0.4 + 0.5×比例；裁判单独决定 → 0.6；僵持 → ≤0.5
+      let newConf;
+      if (viaJudge) newConf = changed ? 0.6 : Math.max(c0, 0.6);
+      else if (consensus) {
+        if (agree === total) newConf = Math.max(c0, 0.95);
+        else if (ratio >= 0.75) newConf = Math.max(c0, 0.9);
+        else newConf = Math.max(c0, Math.min(0.9, 0.4 + 0.5 * ratio));
+      } else newConf = Math.min(c0, 0.5);
+
+      if (changed) {
+        q.answer = chosenVote.answer;
+        q.answerText = (q.type === 'blank' || q.type === 'essay')
+          ? chosenVote.answer
+          : chosenKey.split('').map((L) => (q.options || []).find((o) => o.label === L)?.text || '').filter(Boolean).join(' / ');
+        q.reasoning = chosenVote.reasoning || judgeReasoning || q.reasoning;
+      } else if (viaJudge && judgeReasoning) {
+        q.reasoning = q.reasoning || judgeReasoning;
+      }
+      q.confidence = Math.max(0, Math.min(1, newConf));
+      q.review = {
+        changed,
+        consensus,
+        viaJudge,
+        agree,
+        total,
+        originalAnswer: q.review?.originalAnswer || (changed ? (primaryKey || '') : q.answer),
+        originalConfidence: c0,
+        votes: votes.map((v) => ({
+          model: v.model,
+          answer: v.display,
+          confidence: v.confidence,
+          primary: !!v.primary,
+        })),
+        errors: bucket.errors.length ? bucket.errors : undefined,
+      };
+    }
+
+    return questions;
   }
 }
 

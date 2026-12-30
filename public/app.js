@@ -382,6 +382,31 @@ function setProgress(p) {
 
 let watchCount = 0;
 
+/** 复核徽章：多模型复核后给出「复核通过 / 已改答案 / 存疑」标记与票数。 */
+function reviewBadge(q) {
+  const rv = q && q.review;
+  if (!rv) return '';
+  const ok = rv.consensus && !rv.viaJudge;
+  const cls = ok ? 'ok' : 'warn';
+  const label = rv.changed ? '复核改答' : rv.viaJudge ? '复核裁决' : ok ? '复核通过' : '复核存疑';
+  const votes = rv.total > 1 ? ` ${rv.agree}/${rv.total}` : '';
+  return ` <span class="badge ${cls}">${label}${votes}</span>`;
+}
+
+/** 复核详情（可折叠）：各模型给出的答案与原始答案。 */
+function reviewDetail(q) {
+  const rv = q && q.review;
+  if (!rv || !rv.votes) return '';
+  const items = rv.votes
+    .map((v) => `${escapeHtml(v.model)}：${escapeHtml(v.answer)}${v.primary ? '（主模型）' : ''}`)
+    .join(' · ');
+  const orig = rv.changed
+    ? ` · 原答案 ${escapeHtml(rv.originalAnswer)}（置信度 ${Math.round((rv.originalConfidence || 0) * 100)}%）`
+    : '';
+  const errs = (rv.errors || []).length ? ` · 失败：${escapeHtml(rv.errors.join('；'))}` : '';
+  return `<div class="hint">复核投票：${items}${orig}${errs}</div>`;
+}
+
 function renderWatch(questions, message) {
   const box = $('#results');
   if (!questions || !questions.length) {
@@ -396,7 +421,7 @@ function renderWatch(questions, message) {
       const picked = String(q.answer || '').toUpperCase().split('');
       return `<div class="q">
         <div class="head">
-          <div><span class="no">第 ${i + 1} 题</span>${q.multi ? ' <span class="badge multi">多选</span>' : ''} <span class="badge">置信度 ${conf}%</span></div>
+          <div><span class="no">第 ${i + 1} 题</span>${q.multi ? ' <span class="badge multi">多选</span>' : ''} <span class="badge">置信度 ${conf}%</span>${reviewBadge(q)}</div>
           <div class="ans">答案 ${escapeHtml(q.answer)}${q.answerText ? ' · ' + escapeHtml(q.answerText) : ''}</div>
         </div>
         <div class="stem">${escapeHtml(q.stem)}</div>
@@ -406,6 +431,7 @@ function renderWatch(questions, message) {
             .join('')}
         </div>
         ${q.reasoning ? `<div class="reason">${escapeHtml(q.reasoning)}</div>` : ''}
+        ${reviewDetail(q)}
       </div>`;
     })
     .join('');
@@ -450,7 +476,7 @@ function renderResult(r) {
     return `
       <div class="q">
         <div class="head">
-          <div><span class="no">第 ${globalNo} 题</span>${q.multi ? ' <span class="badge multi">多选</span>' : ''} <span class="badge">置信度 ${conf}%</span> ${clickBadge}</div>
+          <div><span class="no">第 ${globalNo} 题</span>${q.multi ? ' <span class="badge multi">多选</span>' : ''} <span class="badge">置信度 ${conf}%</span>${reviewBadge(q)} ${clickBadge}</div>
           <div class="ans">答案 ${escapeHtml(q.answer)}${q.answerText ? ' · ' + escapeHtml(q.answerText) : ''}</div>
         </div>
         <div class="stem">${escapeHtml(q.stem)}</div>
@@ -463,6 +489,7 @@ function renderResult(r) {
             .join('')}
         </div>
         ${q.reasoning ? `<div class="reason">${escapeHtml(q.reasoning)}</div>` : ''}
+        ${reviewDetail(q)}
       </div>`;
   };
 

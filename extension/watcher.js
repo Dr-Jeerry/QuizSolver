@@ -127,6 +127,8 @@
   display: inline-block; font-size: 11px; padding: 0 5px; border-radius: 4px;
   border: 1px solid rgba(122,162,255,.45); color: #7aa2ff; margin-left: 5px;
 }
+#${PANEL_ID} .qw-review.ok { border-color: rgba(63,185,80,.5); color: #3fb950; }
+#${PANEL_ID} .qw-review.warn { border-color: rgba(210,153,34,.5); color: #d29922; }
 #${PANEL_ID}.qw-min .qw-body { display: none; }
 #${PANEL_ID} .qw-foot {
   padding: 6px 12px; border-top: 1px solid rgba(255,255,255,.1);
@@ -197,6 +199,27 @@
 
   const esc = (s) =>
     String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /** 复核徽章 + 投票明细（多模型复核过才有）。 */
+  function reviewBadge(q) {
+    const rv = q && q.review;
+    if (!rv) return '';
+    const ok = rv.consensus && !rv.viaJudge;
+    const label = rv.changed ? '复核改答' : rv.viaJudge ? '复核裁决' : ok ? '复核通过' : '复核存疑';
+    const votes = rv.total > 1 ? ` ${rv.agree}/${rv.total}` : '';
+    return `<span class="qw-badge qw-review ${ok ? 'ok' : 'warn'}">${label}${votes}</span>`;
+  }
+  function reviewDetail(q) {
+    const rv = q && q.review;
+    if (!rv || !rv.votes) return '';
+    const items = rv.votes
+      .map((v) => `${esc(v.model)}：${esc(v.answer)}${v.primary ? '（主模型）' : ''}`)
+      .join(' · ');
+    const orig = rv.changed
+      ? ` · 原答案 ${esc(rv.originalAnswer)}（${Math.round((rv.originalConfidence || 0) * 100)}%）`
+      : '';
+    return `<div class="qw-meta">复核投票：${items}${orig}</div>`;
+  }
 
   /** 把文本里的 LaTeX 公式渲染成 HTML（KaTeX），其余部分转义。找不到 KaTeX 时退回纯转义。 */
   function renderTex(text) {
@@ -283,7 +306,8 @@
             <div class="qw-stem">${i + 1}. ${renderTex(q.stem)}<span class="qw-badge">填空</span></div>
             <div class="qw-ans ${cls}">答案 ${renderTex(q.answerText || q.answer || '—')}</div>
             ${q.reasoning ? `<div class="qw-reason">${renderTex(q.reasoning)}</div>` : ''}
-            <div class="qw-meta">置信度 ${conf}%${meta && meta.cached ? ' · 缓存' : ''}</div>
+            <div class="qw-meta">置信度 ${conf}%${meta && meta.cached ? ' · 缓存' : ''}${reviewBadge(q)}</div>
+            ${reviewDetail(q)}
           </div>`;
         }
         if (q.type === 'essay') {
@@ -291,7 +315,8 @@
             <div class="qw-stem">${i + 1}. ${renderTex(q.stem)}<span class="qw-badge">大题</span></div>
             <div class="qw-ans ${cls}">${renderTex(q.answerText || q.answer || '—').replace(/\n/g, '<br>')}</div>
             ${q.reasoning ? `<div class="qw-reason">${renderTex(q.reasoning).replace(/\n/g, '<br>')}</div>` : ''}
-            <div class="qw-meta">置信度 ${conf}%${meta && meta.cached ? ' · 缓存' : ''}</div>
+            <div class="qw-meta">置信度 ${conf}%${meta && meta.cached ? ' · 缓存' : ''}${reviewBadge(q)}</div>
+            ${reviewDetail(q)}
           </div>`;
         }
         const picked = String(q.answer || '').toUpperCase().split('');
@@ -303,7 +328,8 @@
           ${opts}
           <div class="qw-ans ${cls}">答案 ${esc(q.answer)}${q.answerText ? ' · ' + renderTex(q.answerText) : ''}</div>
           ${q.reasoning ? `<div class="qw-reason">${renderTex(q.reasoning)}</div>` : ''}
-          <div class="qw-meta">置信度 ${conf}%${meta && meta.cached ? ' · 缓存' : ''}</div>
+          <div class="qw-meta">置信度 ${conf}%${meta && meta.cached ? ' · 缓存' : ''}${reviewBadge(q)}</div>
+          ${reviewDetail(q)}
         </div>`;
       })
       .join('');

@@ -19,6 +19,16 @@
 
   "solver": null,
 
+  "review": {
+    "enabled": false,
+    "threshold": 0.75,
+    "models": ["glm-4.7", "kimi-k2", "qwen3-max"],
+    "judge": true,
+    "judgeModel": null,
+    "maxQuestions": 20,
+    "includeEssay": false
+  },
+
   "temperature": 0.2,
   "maxTokens": 6000,
   "timeoutMs": 90000,
