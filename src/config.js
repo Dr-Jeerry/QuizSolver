@@ -105,6 +105,13 @@ const DEFAULTS = {
   extraSystemPrompt: '',
   // 大题（解答题）回答风格提示词：注入到解题提示词，主动控制大题的作答风格/详略/格式
   essayPrompt: '',
+  // Token 计费单价（可选）：每百万 token 的价格，用于把累计 token 折算成花费。
+  // { "currency": "CNY", "models": { "deepseek-chat": { "input": 2, "output": 8 } } }
+  // 不填时只统计 token，界面显示「未配置单价」。
+  pricing: null,
+  // 模型余额（可选）：服务商没有余额接口时手填，界面直接显示。
+  // 数字（默认人民币），或 { "amount": 12.5, "currency": "CNY", "note": "月结" }
+  balance: null,
 };
 
 function loadConfig() {

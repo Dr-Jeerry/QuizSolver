@@ -1,4 +1,5 @@
 'use strict';
+const usageStore = require('./usage');
 /**
  * LLM 客户端：任意 OpenAI 兼容接口（/chat/completions）。
  * 两个阶段：
@@ -208,6 +209,24 @@ class LLM {
   constructor(cfg, { fetchImpl } = {}) {
     this.cfg = cfg;
     this.fetch = fetchImpl || globalThis.fetch;
+    // 本实例期间每次模型响应的用量明细（供 /api/solve 等返回本次消耗）
+    this.usageLog = [];
+  }
+
+  /** 本实例累计消耗（本次请求/本次监测期间用了多少 token）。 */
+  _delta() {
+    const d = { requests: 0, prompt: 0, completion: 0, total: 0, cached: 0, reasoning: 0, cost: 0, priced: false };
+    for (const e of this.usageLog) {
+      d.requests += 1;
+      d.prompt += e.prompt || 0;
+      d.completion += e.completion || 0;
+      d.total += e.total || 0;
+      d.cached += e.cached || 0;
+      d.reasoning += e.reasoning || 0;
+      if (e.cost != null) { d.cost += e.cost; d.priced = true; }
+    }
+    d.cost = Math.round(d.cost * 1e6) / 1e6;
+    return d;
   }
 
   get enabled() {
@@ -296,6 +315,7 @@ class LLM {
         try { data = JSON.parse(text); } catch (e) {
           throw new Error('模型返回非 JSON: ' + text.slice(0, 300));
         }
+        const ue = usageStore.recordUsage({ model: body.model, kind: opts.kind || 'chat', usage: data.usage, pricing: this.cfg.pricing }); if (ue) this.usageLog.push(ue);
         const choice = data.choices?.[0];
         const content = choice?.message?.content;
         const out = typeof content === 'string' ? content : JSON.stringify(content || '');
@@ -409,6 +429,7 @@ class LLM {
         try { data = JSON.parse(text); } catch (e) {
           throw new Error('模型返回非 JSON: ' + text.slice(0, 300));
         }
+        const ue = usageStore.recordUsage({ model: body.model, kind: opts.kind || 'chat', usage: data.usage, pricing: this.cfg.pricing }); if (ue) this.usageLog.push(ue);
         const out = (data.content || []).map((c) => (c && c.text ? c.text : '')).join('');
         if (data.stop_reason === 'max_tokens') {
           const usable = json ? extractJSON(out) != null : out.trim().length > 0;
@@ -467,7 +488,7 @@ class LLM {
     ];
     const out = await this.chat(
       [{ role: 'user', content }],
-      { model: provider.model, json: true, provider, temperature: opts.temperature ?? 0 }
+      { model: provider.model, json: true, provider, temperature: opts.temperature ?? 0, kind: 'vision' }
     );
     const first = extractJSON(out);
     if (first) return first;
@@ -513,7 +534,7 @@ class LLM {
     ];
     const out = await this.chat(
       [{ role: 'system', content: sys }, { role: 'user', content }],
-      { model, json: true, provider }
+      { model, json: true, provider, kind: 'vision' }
     );
     return normalizeQuestions(extractJSON(out));
   }
@@ -542,7 +563,7 @@ class LLM {
           { role: 'system', content: sys },
           { role: 'user', content: '网页文本如下：\n\n' + chunk },
         ],
-        { json: true, provider }
+        { json: true, provider, kind: 'extract' }
       );
       all.push(...normalizeQuestions(extractJSON(out)));
     }
@@ -600,7 +621,7 @@ class LLM {
       });
       const out = await this.chat(
         [{ role: 'system', content: sys }, { role: 'user', content: '题目：\n' + JSON.stringify(payload, null, 2) }],
-        { json: true, provider }
+        { json: true, provider, kind: 'solve' }
       );
       const parsed = extractJSON(out) || {};
       let answers = Array.isArray(parsed.answers) ? parsed.answers : [];
@@ -627,7 +648,7 @@ class LLM {
               { role: 'system', content: sys },
               { role: 'user', content: '题目：\n' + JSON.stringify(retryPayload, null, 2) },
             ],
-            { json: true, provider }
+            { json: true, provider, kind: 'solve' }
           );
           const p2 = extractJSON(out2) || {};
           const a2 = Array.isArray(p2.answers) ? p2.answers : [];
@@ -803,7 +824,7 @@ class LLM {
           const payload = batch.map((q, j) => payloadOf(q, start + j + 1));
           const txt = await this.chat(
             [{ role: 'system', content: sys }, { role: 'user', content: '题目：\n' + JSON.stringify(payload, null, 2) }],
-            { json: true, provider, temperature: cfg.temperature != null ? cfg.temperature : 0.3, timeoutMs }
+            { json: true, provider, temperature: cfg.temperature != null ? cfg.temperature : 0.3, timeoutMs, kind: 'review' }
           );
           const parsed = extractJSON(txt) || {};
           const arr = Array.isArray(parsed.answers) ? parsed.answers : [];
@@ -928,7 +949,7 @@ class LLM {
       const judgeEntry = cfg.judgeModel != null ? cfg.judgeModel : models[0];
       const txt = await this.chat(
         [{ role: 'system', content: sysJ }, { role: 'user', content: JSON.stringify(payload, null, 2) }],
-        { json: true, provider: this.reviewProvider(judgeEntry), temperature: 0.2, timeoutMs }
+        { json: true, provider: this.reviewProvider(judgeEntry), temperature: 0.2, timeoutMs, kind: 'judge' }
       );
       const parsed = extractJSON(txt) || {};
       const a = (Array.isArray(parsed.answers) ? parsed.answers[0] : null) || parsed;

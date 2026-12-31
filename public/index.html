@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>QuizSolver v2.3.4</title>
+<title>QuizSolver v2.3.5</title>
 <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
 <header>
-  <h1>QuizSolver v2.3.4</h1>
+  <h1>QuizSolver v2.3.5</h1>
   <div class="meta" id="meta">读取配置…</div>
 </header>
 
@@ -84,6 +84,30 @@
     <div id="watchStatus" class="status"></div>
     <div id="status" class="status"></div>
     <div class="bar"><div id="bar" class="bar-in"></div></div>
+  </section>
+
+  <section class="card usage" id="usageCard">
+    <div class="usage-head">
+      <div><b>模型用量与余额</b> <span class="hint" id="usageWhen"></span></div>
+      <div><button id="usageRefresh" class="ghost">刷新</button></div>
+    </div>
+    <div class="usage-grid">
+      <div class="usage-cell"><div class="usage-label">模型余额</div><div class="usage-val" id="usageBalance">—</div><div class="usage-sub" id="usageBalanceSub"></div></div>
+      <div class="usage-cell"><div class="usage-label">累计 Token</div><div class="usage-val" id="usageTotal">—</div><div class="usage-sub" id="usageTotalSub"></div></div>
+      <div class="usage-cell"><div class="usage-label">今日 Token</div><div class="usage-val" id="usageToday">—</div><div class="usage-sub" id="usageTodaySub"></div></div>
+      <div class="usage-cell"><div class="usage-label">累计花费</div><div class="usage-val" id="usageCost">—</div><div class="usage-sub" id="usageCostSub"></div></div>
+    </div>
+    <div class="usage-detail" id="usageDetail"></div>
+    <div class="usage-manual">
+      <label class="chk tiny">手填余额 <input id="manualBalance" type="number" step="0.01" placeholder="例如 12.5" /></label>
+      <label class="chk tiny">单价（每百万 token） 输入 <input id="priceIn" type="number" step="0.01" placeholder="0" /> 输出 <input id="priceOut" type="number" step="0.01" placeholder="0" /></label>
+      <label class="chk tiny">币种 <select id="priceCurrency"><option value="CNY">CNY</option><option value="USD">USD</option></select></label>
+      <button id="saveUsageCfg" class="ghost">保存</button>
+      <button id="resetUsage" class="ghost">清零累计</button>
+      <span class="hint" id="usageCfgMsg"></span>
+    </div>
+    <p class="hint">Token 统计来自每次模型响应返回的 usage（识图、解题、复核都会计入），累计保存在 out/usage.json。
+      余额优先调用服务商的余额接口（DeepSeek 官方支持）；没有余额接口的服务可以在上面手填余额。</p>
   </section>
 
   <section id="results" class="results"></section>

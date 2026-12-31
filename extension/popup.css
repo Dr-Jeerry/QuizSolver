@@ -139,3 +139,13 @@ input[type=color] {
 }
 input[type=range] { width: 120px; accent-color: var(--accent); }
 input[type=file] { font-size: 11px; color: var(--text-dim); width: 170px; }
+
+/* 模型用量与余额（折叠） */
+.usagebox { margin-top: 10px; border: 1px solid var(--line, #2a3140); border-radius: 8px; padding: 6px 8px; font-size: 12px; }
+.usagebox > summary { cursor: pointer; font-weight: 600; }
+.usage-row { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; }
+.usage-row > span:first-child { color: var(--text-dim); min-width: 72px; }
+.usage-row b { font-size: 12px; }
+.usage-row .hint2 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usage-actions { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+button.ghost.tiny { font-size: 11px; padding: 2px 8px; }

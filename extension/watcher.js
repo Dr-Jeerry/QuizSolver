@@ -260,7 +260,9 @@
     if (t) {
       const seg = meta && meta.segments > 1 ? ` · 整页 ${meta.segments} 屏` : '';
       const cut = meta && meta.truncated ? ` · 已到 ${LONG_MAX_SEGMENTS} 屏上限，后面还有题没拍` : '';
-      t.textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false }) + seg + cut;
+      const u = result && result.usage;
+      const tok = u && u.total ? ` · 本次消耗 ${u.total} token（入 ${u.prompt || 0} / 出 ${u.completion || 0}）` : '';
+      t.textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false }) + seg + cut + tok;
     }
 
     // 同样的内容不重写 DOM：以前每轮都 innerHTML 全量替换，滚动条位置会跳、

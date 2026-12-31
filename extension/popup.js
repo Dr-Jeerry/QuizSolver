@@ -342,6 +342,9 @@ async function init() {
     if (r?.watching) setWatchBtn(true);
   });
   $('#watch').addEventListener('click', toggleWatch);
+  // 模型用量与余额（折叠面板，默认不占地方）
+  $('#usageRefresh')?.addEventListener('click', () => loadUsage(true));
+  loadUsage(false);
 
   // 当前网页配置区
   $('#siteSave').addEventListener('click', () => saveSiteRule(false));
@@ -934,3 +937,58 @@ function renderTex(text) {
 }
 
 init();
+
+/* ---------- 模型用量与余额 ---------- */
+
+function fmtTok(n) {
+  n = Number(n) || 0;
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+  if (n >= 1e4) return (n / 1e3).toFixed(1) + 'K';
+  return String(Math.round(n));
+}
+function fmtMoney(v, cur) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return '—';
+  return (cur === 'USD' ? '$' : '¥') + (Math.abs(n) >= 1000 ? n.toFixed(0) : n.toFixed(2));
+}
+
+async function loadUsage(refresh) {
+  const box = $('#usageBox');
+  if (!box) return;
+  try {
+    const server = await getServer();
+    const res = await fetch(server + '/api/usage' + (refresh ? '?refresh=1' : ''), { cache: 'no-store' });
+    const d = await res.json();
+    if (!d || !d.ok) throw new Error((d && d.error) || '读取失败');
+    const u = d.usage || {};
+    const t = u.totals || {};
+    const today = u.today || {};
+    const b = d.balance || {};
+    const provs = b.providers || [];
+    const okProv = provs.find((p) => p.supported);
+    if (okProv) {
+      $('#uBalance').textContent = fmtMoney(okProv.total, okProv.currency);
+      $('#uBalanceSub').textContent = `${okProv.label} · 赠送 ${okProv.granted} / 充值 ${okProv.toppedUp}`;
+    } else if (b.manual) {
+      $('#uBalance').textContent = fmtMoney(b.manual.amount, b.manual.currency);
+      $('#uBalanceSub').textContent = '手填余额';
+    } else if (provs.length) {
+      $('#uBalance').textContent = '不可查询';
+      $('#uBalanceSub').textContent = provs[0].error || '服务商未提供余额接口';
+    } else {
+      $('#uBalance').textContent = '—';
+      $('#uBalanceSub').textContent = '';
+    }
+    $('#uTotal').textContent = fmtTok(t.total);
+    $('#uTotalSub').textContent = `${t.requests || 0} 次请求 · 入 ${fmtTok(t.prompt)} / 出 ${fmtTok(t.completion)}`;
+    $('#uToday').textContent = fmtTok(today.total);
+    $('#uTodaySub').textContent = `${today.date || ''} · 入 ${fmtTok(today.prompt)} / 出 ${fmtTok(today.completion)}`;
+    $('#uCost').textContent = u.priced ? fmtMoney(t.cost, 'CNY') : '未配置单价';
+    $('#uCostSub').textContent = u.priced ? '按 config.json 的 pricing 估算' : '在网页界面填写单价';
+    $('#usageMini').textContent = `累计 ${fmtTok(t.total)} token`;
+  } catch (e) {
+    const mini = $('#usageMini');
+    if (mini) mini.textContent = '读取失败：' + e.message;
+  }
+}

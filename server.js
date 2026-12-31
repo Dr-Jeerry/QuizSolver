@@ -11,6 +11,7 @@ const { LLM } = require('./src/llm');
 const { run, runPageContent } = require('./src/pipeline');
 const { attachBrowser, listPages, pickPage, isJunkPage, closeBrowser, diagnose } = require('./src/browser');
 const { readFromShot } = require('./src/visual');
+const usageStore = require('./src/usage');
 
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -250,6 +251,8 @@ function createServer({ config } = {}) {
         watchIntervalMs: cfg.watchIntervalMs,
         watchOnce: !!cfg.watchOnce,
         essayPrompt: cfg.essayPrompt || '',
+        pricing: cfg.pricing || null,
+        balance: usageStore.normalizeManual(cfg.balance),
       });
     }
 
@@ -327,6 +330,64 @@ function createServer({ config } = {}) {
         build = m ? m[1] : '';
       } catch (_) {}
       return sendJSON(res, 200, { ok: !error, disk, build, error });
+    }
+
+    /**
+     * Token 用量 + 模型余额。
+     * GET  /api/usage            → { ok, usage:{totals,today,byModel,byKind,byDay,recent,priced}, balance:{manual,providers,updatedAt} }
+     * GET  /api/usage?balance=0  → 只返回 token 统计，不查余额（快）
+     * GET  /api/usage?refresh=1  → 强制重新查余额（否则 60 秒内用缓存）
+     * POST /api/usage/reset      → 清零累计用量
+     * POST /api/usage/config     → 保存 pricing / balance（手填余额）到 config.json
+     */
+    if (req.method === 'GET' && u.pathname === '/api/usage') {
+      const usage = usageStore.getUsage(cfg.pricing);
+      if (u.searchParams.get('balance') === '0') {
+        return sendJSON(res, 200, { ok: true, usage, balance: null });
+      }
+      let balance = null;
+      try {
+        balance = await usageStore.getBalance(cfg, { refresh: u.searchParams.get('refresh') === '1' });
+      } catch (e) {
+        balance = { ok: false, error: e.message, providers: [], manual: usageStore.normalizeManual(cfg.balance) };
+      }
+      return sendJSON(res, 200, { ok: true, usage, balance });
+    }
+
+    if (req.method === 'POST' && u.pathname === '/api/usage/reset') {
+      const usage = usageStore.resetUsage();
+      return sendJSON(res, 200, { ok: true, usage });
+    }
+
+    if (req.method === 'POST' && u.pathname === '/api/usage/config') {
+      let body;
+      try {
+        body = JSON.parse(await readBody(req));
+      } catch (e) {
+        return sendJSON(res, 400, { ok: false, error: '请求解析失败: ' + e.message });
+      }
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+
+      let fileCfg = {};
+      if (fs.existsSync(CONFIG_PATH)) {
+        try { fileCfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')); } catch (_) {}
+      }
+      if (body.pricing !== undefined) {
+        cfg.pricing = body.pricing && typeof body.pricing === 'object' ? body.pricing : null;
+        if (cfg.pricing) fileCfg.pricing = cfg.pricing; else delete fileCfg.pricing;
+      }
+      if (body.balance !== undefined) {
+        cfg.balance = body.balance && typeof body.balance === 'object' ? body.balance : (typeof body.balance === 'number' ? body.balance : null);
+        if (cfg.balance != null) fileCfg.balance = cfg.balance; else delete fileCfg.balance;
+      }
+      try {
+        fs.writeFileSync(CONFIG_PATH, JSON.stringify(fileCfg, null, 2) + '\n');
+      } catch (e) {
+        return sendJSON(res, 500, { ok: false, error: '写 config.json 失败: ' + e.message });
+      }
+      return sendJSON(res, 200, { ok: true, pricing: cfg.pricing || null, balance: usageStore.normalizeManual(cfg.balance) });
     }
 
     // 列出已打开浏览器里的标签页，供界面选择
@@ -463,6 +524,7 @@ function createServer({ config } = {}) {
           warnings: result.warnings || [],
           error: result.error || '',
           elapsedMs: result.elapsedMs,
+          usage: llm._delta(),
         };
         if (slim.ok) watchSet(key, slim);
         watchLog({
@@ -504,6 +566,7 @@ function createServer({ config } = {}) {
         cfg: pageCfg,
         llm,
       });
+      result.usage = llm._delta();
       return sendJSON(res, 200, result);
     }
 
@@ -565,6 +628,7 @@ function createServer({ config } = {}) {
           mode: 'visual',
           questions: out,
           nav: read.nav,
+          usage: llm._delta(),
           pixels: read.pixels
             ? { circles: read.pixels.circles.length, groups: read.pixels.groups.length, buttons: read.pixels.buttons.length }
             : null,
@@ -598,6 +662,7 @@ function createServer({ config } = {}) {
 
       if (u.pathname === '/api/solve-json') {
         const result = await run({ ...payload, llm });
+        result.usage = llm._delta();
         return sendJSON(res, 200, result);
       }
 
@@ -623,6 +688,7 @@ function createServer({ config } = {}) {
           signal: abort.signal,
           onEvent: (e) => send({ type: 'progress', ...e }),
         });
+        result.usage = llm._delta();
         send({ type: 'result', result });
       } catch (e) {
         send({ type: 'result', result: { ok: false, error: e.message, questions: [] } });
