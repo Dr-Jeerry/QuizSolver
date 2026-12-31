@@ -260,11 +260,14 @@ class LLM {
       status >= 500 ||
       /并发限制|请稍后再试|rate.?limit|too many requests|concurrent/i.test(detail || '');
 
+    // 单次请求超时：默认用配置的 timeoutMs；复核等场景可以单独传更短的 timeoutMs，
+    // 避免一个慢模型把整轮复核拖到 90 秒。
+    const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : this.cfg.timeoutMs;
     let res;
     let lastErr = '';
     for (let attempt = 0; attempt < 3; attempt++) {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), this.cfg.timeoutMs);
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
       try {
         res = await this.fetch(joinURL(baseURL, 'chat/completions'), {
           method: 'POST',
@@ -277,7 +280,7 @@ class LLM {
         });
       } catch (e) {
         clearTimeout(timer);
-        if (e.name === 'AbortError') throw new Error(`模型请求超时（${this.cfg.timeoutMs}ms）`);
+        if (e.name === 'AbortError') throw new Error(`模型请求超时（${timeoutMs}ms）`);
         lastErr = e.message;
         if (attempt < 2) {
           await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
@@ -371,11 +374,12 @@ class LLM {
       status >= 500 ||
       /rate.?limit|too many requests|overloaded|并发限制/i.test(detail || '');
 
+    const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : this.cfg.timeoutMs;
     let res;
     let lastErr = '';
     for (let attempt = 0; attempt < 3; attempt++) {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), this.cfg.timeoutMs);
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
       try {
         res = await this.fetch(url, {
           method: 'POST',
@@ -389,7 +393,7 @@ class LLM {
         });
       } catch (e) {
         clearTimeout(timer);
-        if (e.name === 'AbortError') throw new Error(`模型请求超时（${this.cfg.timeoutMs}ms）`);
+        if (e.name === 'AbortError') throw new Error(`模型请求超时（${timeoutMs}ms）`);
         lastErr = e.message;
         if (attempt < 2) {
           await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
@@ -570,6 +574,7 @@ class LLM {
       '· 算出结果后代回原式/定义验证一遍，确认与所选选项完全一致。',
       '· 若题干或选项疑似识别错误，按最合理的理解作答，并在 reasoning 里说明。',
       '若无法确定，取最可能的选项并把 confidence 调低。',
+      '【confidence 标定】请按真实把握打分，不要习惯性写 1.0：确定无误且已验算/查证 → 0.95-1.0；基本确定但有轻微不确定（如记忆中的知识点、题干有歧义）→ 0.6-0.85；在两个选项间犹豫 → 0.3-0.6；不确定或纯猜测 → ≤0.3。',
       this.cfg.extraSystemPrompt || '',
       this.cfg.essayPrompt ? ('【大题（解答题）回答风格要求（请严格遵守）】' + this.cfg.essayPrompt) : '',
     ].join('\n');
@@ -700,23 +705,37 @@ class LLM {
    * 低置信度复核（多模型独立作答 + 多数表决）。
    *
    * - 只处理 confidence < review.threshold（或没有答案）的题，默认跳过解答题（essay）；
-   * - 每个复核模型独立作答，不把主答案给它看，避免被锚定；
+   * - 每个复核模型独立作答，不把主答案给它看，避免被锚定；与主模型同名/重复的条目不重复计票；
    * - 主模型答案 + 各复核模型答案一起投票：
    *     · 严格多数（> total/2）→ 采用多数答案；
-   *     · 没有严格多数 → 让裁判模型（默认复用主模型）在候选答案中裁决；
-   *     · 裁判失败 → 保留主答案，把置信度降到 ≤0.5 并标 disputed。
-   * - 结果写到 q.review（changed / agree / total / votes / viaJudge / errors / 原答案）。
+   *     · 没有严格多数 → 让裁判模型裁决（默认第一个复核模型，避免主模型自判）；
+   *     · 裁判失败 → 保留主答案（若并列）或置信度最高的候选，并把置信度降到 ≤0.5；
+   * - 单次复核调用有独立超时 review.timeoutMs（默认 45s），慢模型不会拖垮整轮；
+   * - 早停：某题得票已超过「可能总票数」的一半时，不再等剩余慢模型（结果已锁定）。
+   * - 结果写到 q.review（changed / consensus / viaJudge / agree / total / votes / skipped / 原答案）。
    */
   async reviewQuestions(questions, opts = {}) {
     const cfg = this.cfg.review || {};
     const onEvent = opts.onEvent;
     if (!cfg.enabled) return questions;
-    const models = (Array.isArray(cfg.models) ? cfg.models : []).filter(Boolean);
+
+    const primaryName = (this.cfg.solver && this.cfg.solver.model) || this.cfg.model || '主模型';
+    // 复核模型去重：同一个模型（尤其是和主模型同名）不能算两票。
+    const seenModels = new Set([primaryName]);
+    const models = [];
+    for (const entry of (Array.isArray(cfg.models) ? cfg.models : [])) {
+      if (!entry) continue;
+      const name = typeof entry === 'string' ? entry : String(entry.model || '');
+      if (!name || seenModels.has(name)) continue;
+      seenModels.add(name);
+      models.push(entry);
+    }
     if (!models.length) return questions;
 
     const threshold = Number.isFinite(Number(cfg.threshold)) ? Number(cfg.threshold) : 0.75;
     const maxQ = Math.max(1, Number(cfg.maxQuestions) || 20);
     const includeEssay = !!cfg.includeEssay;
+    const timeoutMs = Number(cfg.timeoutMs) > 0 ? Number(cfg.timeoutMs) : 45000;
     const candidates = questions.filter(
       (q) => (includeEssay || q.type !== 'essay') && (!q.answer || Number(q.confidence || 0) < threshold)
     );
@@ -725,12 +744,28 @@ class LLM {
 
     onEvent?.({
       stage: 'solve',
-      message: `复核 ${picked.length} 道低置信度题（${models.length} 个模型）…`,
+      message: `复核 ${picked.length} 道低置信度题（${models.length} 个模型独立作答）…`,
       progress: 0.68,
     });
 
+    const normKey = (q, raw) => {
+      if (q.type === 'blank' || q.type === 'essay') {
+        return String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim().toLowerCase();
+      }
+      let labels = toLabelList(raw, q.options || []);
+      if (!q.multi && labels.length > 1) labels = [labels[0]];
+      return labels.join('');
+    };
+    const displayOf = (q, raw) => {
+      if (q.type === 'blank' || q.type === 'essay') return String(raw == null ? '' : raw).trim();
+      let labels = toLabelList(raw, q.options || []);
+      if (!q.multi && labels.length > 1) labels = [labels[0]];
+      return labels.join('');
+    };
+
     const sys = [
       '你是一位独立的复核老师。请独立解答每道题，不要参考任何已有答案（也不会给你）。',
+      '先自己完整推导一遍再给答案；重点检查题干里的否定词、单位、边界条件，以及多选题是否漏选。',
       '输出 JSON：{"answers":[{"index":1,"answer":"B","reasoning":"简明推理过程（2-5 句）","confidence":0.0-1.0}]}',
       'index 与输入题号一一对应。',
       '单选题（type="single"）：answer 是一个大写字母，例如 "B"；',
@@ -750,79 +785,134 @@ class LLM {
         : (q.options || []).map((o) => `${o.label}. ${o.text}`),
     });
 
-    // 每个模型按 5 题一批独立作答；模型之间并发，模型内部串行，避免打满限流。
+    // 每个模型按 5 题一批独立作答；模型之间并发，模型内部最多 2 批并发，避免打满限流。
+    const BATCH = 5;
+    const BATCH_CONCURRENCY = 2;
     const callModel = async (entry) => {
       const provider = this.reviewProvider(entry);
       const map = new Map(); // picked 下标 → 原始 answer 对象
-      for (let i = 0; i < picked.length; i += 5) {
-        const batch = picked.slice(i, i + 5);
-        const payload = batch.map((q, j) => payloadOf(q, i + j + 1));
-        const txt = await this.chat(
-          [{ role: 'system', content: sys }, { role: 'user', content: '题目：\n' + JSON.stringify(payload, null, 2) }],
-          { json: true, provider, temperature: cfg.temperature != null ? cfg.temperature : 0.3 }
-        );
-        const parsed = extractJSON(txt) || {};
-        const arr = Array.isArray(parsed.answers) ? parsed.answers : [];
-        batch.forEach((q, j) => {
-          const idx = i + j + 1;
-          const a = arr.find((x) => Number(x.index) === idx) || arr[j] || {};
-          map.set(i + j, a);
-        });
-      }
+      const starts = [];
+      for (let i = 0; i < picked.length; i += BATCH) starts.push(i);
+      let next = 0;
+      const worker = async () => {
+        while (true) {
+          const k = next++;
+          if (k >= starts.length) return;
+          const start = starts[k];
+          const batch = picked.slice(start, start + BATCH);
+          const payload = batch.map((q, j) => payloadOf(q, start + j + 1));
+          const txt = await this.chat(
+            [{ role: 'system', content: sys }, { role: 'user', content: '题目：\n' + JSON.stringify(payload, null, 2) }],
+            { json: true, provider, temperature: cfg.temperature != null ? cfg.temperature : 0.3, timeoutMs }
+          );
+          const parsed = extractJSON(txt) || {};
+          const arr = Array.isArray(parsed.answers) ? parsed.answers : [];
+          batch.forEach((q, j) => {
+            const idx = start + j + 1;
+            const a = arr.find((x) => Number(x.index) === idx) || arr[j] || {};
+            map.set(start + j, a);
+          });
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(BATCH_CONCURRENCY, starts.length || 1) }, () => worker()));
       return map;
     };
 
-    const settled = await Promise.allSettled(models.map((m) => callModel(m)));
     const perQ = picked.map(() => ({ votes: [], errors: [] }));
-    settled.forEach((s, mi) => {
-      const name = typeof models[mi] === 'string' ? models[mi] : (models[mi].model || `reviewer-${mi + 1}`);
-      if (s.status === 'rejected') {
-        perQ.forEach((p) => p.errors.push(`${name}: ${String(s.reason?.message || s.reason).slice(0, 160)}`));
+    const nameOf = (entry, i) => (typeof entry === 'string' ? entry : (entry.model || `reviewer-${i + 1}`));
+    const pending = models.map((m, mi) => {
+      const name = nameOf(m, mi);
+      return callModel(m).then(
+        (map) => ({ name, ok: true, map }),
+        (reason) => ({ name, ok: false, reason })
+      );
+    });
+    pending.forEach((p, i) => { p.__name = nameOf(models[i], i); });
+    const applyResult = (r) => {
+      if (!r.ok) {
+        perQ.forEach((p) => p.errors.push(`${r.name}: ${String(r.reason?.message || r.reason).slice(0, 160)}`));
         return;
       }
       perQ.forEach((p, qi) => {
-        const a = s.value.get(qi) || {};
+        const a = r.map.get(qi) || {};
         const raw = String(a.answer == null ? '' : a.answer).trim();
         if (!raw) {
-          p.errors.push(`${name}: 未返回有效答案`);
+          p.errors.push(`${r.name}: 未返回有效答案`);
           return;
         }
         p.votes.push({
-          model: name,
+          model: r.name,
           raw,
           confidence: Math.max(0, Math.min(1, Number(a.confidence) || 0.6)),
           reasoning: String(a.reasoning || '').trim(),
         });
       });
-    });
+    };
 
-    const primaryName = (this.cfg.solver && this.cfg.solver.model) || this.cfg.model || '主模型';
-    const judgeName = typeof cfg.judgeModel === 'string' ? cfg.judgeModel : (cfg.judgeModel?.model || primaryName);
+    // 早停判定：某题「已到票数」是否已经超过「可能的总票数」的一半。
+    // 超过后剩余模型无论怎么投都改变不了赢家，不必再等（慢模型常要 20-40 秒）。
+    const locked = () =>
+      picked.every((q, qi) => {
+        const bucket = perQ[qi];
+        const total = (q.answer ? 1 : 0) + bucket.votes.length + remaining.length;
+        if (!total) return true;
+        const counts = new Map();
+        if (q.answer) counts.set(normKey(q, q.answer), 1);
+        for (const v of bucket.votes) {
+          const k = normKey(q, v.raw);
+          if (k) counts.set(k, (counts.get(k) || 0) + 1);
+        }
+        return Math.max(0, ...counts.values()) > total / 2;
+      });
 
-    const normKey = (q, raw) => {
-      if (q.type === 'blank' || q.type === 'essay') {
-        return String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim().toLowerCase();
+    let remaining = pending.slice();
+    let skipped = [];
+    while (remaining.length) {
+      const winner = await Promise.race(remaining.map((p) => p.then((x) => ({ x, p }))));
+      remaining = remaining.filter((p) => p !== winner.p);
+      applyResult(winner.x);
+      if (!remaining.length) break;
+      if (!locked()) continue;
+      // 已锁定（某题领先票数超过可能总票数的一半）：再给一个很短的宽限期，
+      // 让几乎同时返回的快模型也计票（避免白白丢掉投票明细/错误），但不无限等慢模型。
+      const deadline = Date.now() + 350;
+      while (remaining.length) {
+        const left = deadline - Date.now();
+        if (left <= 0) break;
+        const g = await Promise.race([
+          Promise.race(remaining.map((p) => p.then((x) => ({ x, p })))),
+          new Promise((r) => setTimeout(() => r(null), left)),
+        ]);
+        if (!g) break;
+        remaining = remaining.filter((p) => p !== g.p);
+        applyResult(g.x);
+        if (!locked()) break;
       }
-      let labels = toLabelList(raw, q.options || []);
-      if (!q.multi && labels.length > 1) labels = [labels[0]];
-      return labels.join('');
-    };
-    const displayOf = (q, raw) => {
-      if (q.type === 'blank' || q.type === 'essay') return String(raw == null ? '' : raw).trim();
-      let labels = toLabelList(raw, q.options || []);
-      if (!q.multi && labels.length > 1) labels = [labels[0]];
-      return labels.join('');
-    };
+      if (remaining.length && locked()) {
+        skipped = remaining.map((p) => p.__name || '');
+        break;
+      }
+    }
 
-    // 裁决：只在没有严格多数时调用一次，输入是各候选答案及其理由。
+    const primaryKeyOf = (q) => normKey(q, q.answer);
+
+    // 裁决：只在没有严格多数时调用一次。默认交给第一个复核模型（而不是出主答案的主模型），
+    // 避免「自己出题自己判」；输入是各候选答案以及每个模型各自的理由，供裁判重新独立推导。
     const judge = async (q, votes, distinctKeys) => {
       const cands = distinctKeys.map((k) => {
-        const v = votes.find((x) => x.key === k);
-        return { answer: v.display, reasoning: v.reasoning || '', confidence: v.confidence, model: v.model };
+        const vs = votes.filter((x) => x.key === k);
+        const top = vs.find((x) => x.primary) || vs[0];
+        return {
+          answer: top.display,
+          reasoning: top.reasoning || '',
+          confidence: top.confidence,
+          model: top.model,
+          votes: vs.map((x) => ({ model: x.model, reasoning: x.reasoning || '', confidence: x.confidence })),
+        };
       });
       const sysJ = [
         '你是裁决老师。同一道题有几个模型的独立答案，它们可能不一致。',
-        '请比较它们的推理，独立判断最可能的正确答案。',
+        '不要只数票数：请重新独立推导，逐一比较每个候选的推理是否成立，再判断最可能的正确答案。',
         '输出 JSON：{"answers":[{"index":1,"answer":"B","reasoning":"简短说明为什么选它"}]}',
         '单选题 answer 是一个大写字母；多选题是所有正确选项字母升序连写（如 AC）；填空题只填最终答案。',
       ].join('\n');
@@ -835,9 +925,10 @@ class LLM {
           : (q.options || []).map((o) => `${o.label}. ${o.text}`),
         candidates: cands,
       }];
+      const judgeEntry = cfg.judgeModel != null ? cfg.judgeModel : models[0];
       const txt = await this.chat(
         [{ role: 'system', content: sysJ }, { role: 'user', content: JSON.stringify(payload, null, 2) }],
-        { json: true, provider: cfg.judgeModel ? this.reviewProvider(cfg.judgeModel) : (this.cfg.solver || undefined) }
+        { json: true, provider: this.reviewProvider(judgeEntry), temperature: 0.2, timeoutMs }
       );
       const parsed = extractJSON(txt) || {};
       const a = (Array.isArray(parsed.answers) ? parsed.answers[0] : null) || parsed;
@@ -849,7 +940,8 @@ class LLM {
       const q = picked[qi];
       const bucket = perQ[qi];
       const c0 = Number(q.confidence) || 0;
-      const primaryKey = normKey(q, q.answer);
+      const originalAnswer = q.answer;
+      const primaryKey = primaryKeyOf(q);
       const votes = [];
       if (q.answer) {
         votes.push({
@@ -883,7 +975,7 @@ class LLM {
           viaJudge: false,
           agree: 0,
           total: 1,
-          originalAnswer: q.answer,
+          originalAnswer: q.review?.originalAnswer || originalAnswer,
           originalConfidence: c0,
           votes: [{ model: primaryName, answer: q.answer, confidence: c0, primary: true }],
           errors: bucket.errors.length ? bucket.errors : undefined,
@@ -931,11 +1023,15 @@ class LLM {
       const changed = chosenKey !== primaryKey;
       const ratio = agree / total;
 
-      // 置信度：一致同意 → ≥0.95；≥3/4 同意 → ≥0.9；简单多数 → 0.4 + 0.5×比例；裁判单独决定 → 0.6；僵持 → ≤0.5
+      // 置信度分级：
+      //   · 全票一致且至少 3 票 → ≥0.95（证据充分）
+      //   · 全票一致但只有 2 票（主模型 + 1 个复核模型，其余复核失败）→ ≥0.85（证据不足，不给 0.95）
+      //   · ≥3/4 同意 → ≥0.9；简单多数 → 0.4 + 0.5×比例；裁判单独决定 → 0.6；僵持 → ≤0.5
       let newConf;
       if (viaJudge) newConf = changed ? 0.6 : Math.max(c0, 0.6);
       else if (consensus) {
-        if (agree === total) newConf = Math.max(c0, 0.95);
+        if (agree === total && total >= 3) newConf = Math.max(c0, 0.95);
+        else if (agree === total) newConf = Math.max(c0, 0.85);
         else if (ratio >= 0.75) newConf = Math.max(c0, 0.9);
         else newConf = Math.max(c0, Math.min(0.9, 0.4 + 0.5 * ratio));
       } else newConf = Math.min(c0, 0.5);
@@ -956,7 +1052,7 @@ class LLM {
         viaJudge,
         agree,
         total,
-        originalAnswer: q.review?.originalAnswer || (changed ? (primaryKey || '') : q.answer),
+        originalAnswer: q.review?.originalAnswer || originalAnswer,
         originalConfidence: c0,
         votes: votes.map((v) => ({
           model: v.model,
@@ -964,8 +1060,21 @@ class LLM {
           confidence: v.confidence,
           primary: !!v.primary,
         })),
+        skipped: skipped.length ? skipped : undefined,
         errors: bucket.errors.length ? bucket.errors : undefined,
       };
+    }
+
+    const changedCount = picked.filter((q) => q.review?.changed).length;
+    const liftedCount = picked.filter(
+      (q) => q.review && !q.review.changed && (Number(q.confidence) || 0) > (Number(q.review.originalConfidence) || 0)
+    ).length;
+    if (changedCount || liftedCount) {
+      onEvent?.({
+        stage: 'solve',
+        message: `复核完成：${picked.length} 道题` + (changedCount ? `，改答 ${changedCount} 道` : '') + (liftedCount ? `，置信度提升 ${liftedCount} 道` : ''),
+        progress: 0.78,
+      });
     }
 
     return questions;

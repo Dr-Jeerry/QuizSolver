@@ -26,7 +26,8 @@
     "judge": true,
     "judgeModel": null,
     "maxQuestions": 20,
-    "includeEssay": false
+    "includeEssay": false,
+    "timeoutMs": 45000
   },
 
   "temperature": 0.2,

@@ -556,6 +556,24 @@ function setProgress(p) {
   $('#bar').style.width = Math.round(Math.max(0, Math.min(1, p)) * 100) + '%';
 }
 
+/** 复核徽章：多模型复核后给出「复核通过 / 改答 / 裁决 / 存疑」标记与票数。 */
+function reviewBadge(q) {
+  const rv = q && q.review;
+  if (!rv) return '';
+  const ok = rv.consensus && !rv.viaJudge;
+  const label = rv.changed ? '复核改答' : rv.viaJudge ? '复核裁决' : ok ? '复核通过' : '复核存疑';
+  const votes = rv.total > 1 ? ` ${rv.agree}/${rv.total}` : '';
+  return ` <span class="badge ${ok ? 'ok' : 'warn'}">${label}${votes}</span>`;
+}
+function reviewDetail(q) {
+  const rv = q && q.review;
+  if (!rv || !rv.votes) return '';
+  const items = rv.votes.map((v) => `${escapeHtml(v.model)}：${escapeHtml(v.answer)}${v.primary ? '（主模型）' : ''}`).join(' · ');
+  const orig = rv.changed ? ` · 原答案 ${escapeHtml(rv.originalAnswer)}（${Math.round((rv.originalConfidence || 0) * 100)}%）` : '';
+  const errs = (rv.errors || []).length ? ` · 失败：${escapeHtml(rv.errors.join('；'))}` : '';
+  return `<div class="hint2">复核投票：${items}${orig}${errs}</div>`;
+}
+
 function renderResult(r, pageNo) {
   const html = [];
   if (r.warnings?.length) {
@@ -571,33 +589,36 @@ function renderResult(r, pageNo) {
         : q.type === 'essay'
           ? renderTex(q.answerText || q.answer || '—').replace(/\n/g, '<br>')
           : escapeHtml(q.answer || '—') + (q.answerText ? ' · ' + renderTex(q.answerText) : '');
-      html.push(`<div class="q"><div class="head"><span>第 ${i + 1} 题</span><span class="ans">答案 ${ans}</span></div></div>`);
+      html.push(`<div class="q"><div class="head"><span>第 ${i + 1} 题</span><span class="ans">答案 ${ans}</span></div>${reviewDetail(q)}</div>`);
       return;
     }
     if (q.type === 'blank') {
       html.push(`
         <div class="q">
-          <div class="head"><span>第 ${i + 1} 题（填空）</span><span class="ans">答案 ${renderTex(q.answerText || q.answer || '—')}</span></div>
+          <div class="head"><span>第 ${i + 1} 题（填空）</span><span class="ans">答案 ${renderTex(q.answerText || q.answer || '—')}</span></div>${reviewBadge(q)}
           <div class="stem">${renderTex(q.stem)}</div>
           ${q.reasoning ? `<div class="reason">${renderTex(q.reasoning)}</div>` : ''}
+          ${reviewDetail(q)}
         </div>`);
       return;
     }
     if (q.type === 'essay') {
       html.push(`
         <div class="q">
-          <div class="head"><span>第 ${i + 1} 题（大题）</span><span class="ans">解答</span></div>
+          <div class="head"><span>第 ${i + 1} 题（大题）</span><span class="ans">解答</span></div>${reviewBadge(q)}
           <div class="stem">${renderTex(q.stem)}</div>
           <div class="reason">${renderTex(q.answerText || q.answer || '—').replace(/\n/g, '<br>')}</div>
+          ${reviewDetail(q)}
         </div>`);
       return;
     }
     html.push(`
       <div class="q">
-        <div class="head"><span>第 ${i + 1} 题${q.multi ? '（多选）' : ''}</span><span class="ans">答案 ${escapeHtml(q.answer)}</span></div>
+        <div class="head"><span>第 ${i + 1} 题${q.multi ? '（多选）' : ''}</span><span class="ans">答案 ${escapeHtml(q.answer)}${reviewBadge(q)}</span></div>
         <div class="stem">${renderTex(q.stem)}</div>
         ${q.options.map((o) => `<div class="opt ${picked.includes(o.label) ? 'correct' : ''}"><span class="lb">${escapeHtml(o.label)}</span><span>${renderTex(o.text)}</span></div>`).join('')}
         ${q.reasoning ? `<div class="reason">${renderTex(q.reasoning)}</div>` : ''}
+        ${reviewDetail(q)}
       </div>`);
   });
   $('#results').insertAdjacentHTML('beforeend', html.join(''));

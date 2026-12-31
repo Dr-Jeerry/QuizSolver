@@ -2,7 +2,7 @@
 
 > 浏览器扩展 + 本地服务：自动识别网页里的选择题 / 填空题 / 大题（解答题），推理出答案，并可在页面上自动作答或点选。
 
-![Version](https://img.shields.io/badge/version-2.3.3-blue)
+![Version](https://img.shields.io/badge/version-2.3.4-blue)
 ![Node](https://img.shields.io/badge/node-%E2%89%A5%2018-brightgreen)
 ![Platform](https://img.shields.io/badge/browser-Chrome%20%7C%20Edge-blue)
 
@@ -107,7 +107,7 @@ npm run open-browser -- --channel msedge    # 用 Edge（端口 9223）
 | 情况 | 处理 |
 | --- | --- |
 | 超过半数模型答案一致 | 采用多数答案；一致同意置信度提到 ≥95%，3/4 同意提到 ≥90% |
-| 没有严格多数（如 2:1:1） | 调**裁判模型**（默认复用主模型）在候选答案里裁决，置信度 60% |
+| 没有严格多数（如 2:1:1） | 调**裁判模型**（默认第一个复核模型，不是出主答案的主模型）在候选答案里裁决，置信度 60% |
 | 裁判也失败 / 关闭裁判 | 保留主答案并降低置信度，标「复核存疑」 |
 | 某个复核模型报错 | 记入 `review.errors`，不影响其它模型；全部失败时保留原答案 |
 
@@ -122,14 +122,16 @@ npm run open-browser -- --channel msedge    # 用 Edge（端口 9223）
     "judge": true,
     "judgeModel": null,
     "maxQuestions": 20,
-    "includeEssay": false
+    "includeEssay": false,
+    "timeoutMs": 45000
   }
 }
 ```
 
 - `threshold`：置信度低于它才复核；`0` 表示复核所有题，`1` 表示全部复核
 - `models`：复核模型名（复用当前 `solver` / 顶层配置的 baseURL 与 apiKey）；也可以写对象 `{"baseURL":"...","apiKey":"...","model":"..."}` 用独立服务
-- `judge`：没有严格多数时是否让裁判裁决；`judgeModel` 不填 = 用主模型
+- `judge`：没有严格多数时是否让裁判裁决；`judgeModel` 不填 = 用第一个复核模型
+- `timeoutMs`：单次复核调用超时（默认 45000ms）；慢模型不会拖垮整轮（某题领先票数已过半时会早停，不再等剩余慢模型）
 - `maxQuestions`：一次最多复核多少道低置信度题（控制花费）；`includeEssay`：是否也复核解答题
 - 环境变量 `QUIZ_REVIEW=0` 可临时关闭；`apiKey` 为 `mock` 时不触发复核
 
@@ -147,6 +149,18 @@ test/                回归测试（node test/<name>.js）
 ```
 
 ## 版本更新日志
+
+### v2.3.4（2026.12.30）
+
+Pull Requests from Dr-Jeerry
+- 优化**低置信度复核**：
+  - 复核调用单独超时（`review.timeoutMs`，默认 45 秒），慢模型不再拖垮整轮；
+  - 早停：某题的领先票数已超过「可能总票数」的一半时，不再等待剩余慢模型；
+  - 每个复核模型内部按 5 题一批、最多 2 批并发，复核更快也不易触发限流；
+  - 裁判默认改为第一个复核模型（`judgeModel` 可指定），避免出主答案的主模型自己裁决；同名/重复模型不重复计票；
+  - 置信度分级更保守：只有 2 票一致（其余复核失败）只给 0.85，3 票以上全票一致才给 0.95；
+  - 主模型提示词新增 `confidence` 标定要求，按真实把握打分而不是习惯性写 1.0；
+  - 复核进度与「改答 N 道 / 置信度提升 N 道」会实时推送到界面。
 
 ### v2.3.3（2026.12.30）
 
