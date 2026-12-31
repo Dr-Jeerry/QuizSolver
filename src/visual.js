@@ -372,7 +372,7 @@ async function visualSolvePage(page, { llm, onEvent, warn, autoClick = true, tag
     multi: q.multi,
     options: q.options.map((o) => ({ label: o.label, text: o.text })),
   }));
-  const solved = await llm.solveQuestions(plain);
+  const solved = await llm.solveQuestions(plain, { onEvent });
 
   // 把坐标信息合回推理结果
   for (let i = 0; i < solved.length; i++) {

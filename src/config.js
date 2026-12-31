@@ -62,6 +62,9 @@ const DEFAULTS = {
   vision: null,
   // 解题模型可独立配置（默认复用上面的 baseURL/apiKey/model）
   solver: null,
+  // 低置信度复核（多模型独立作答 + 多数表决，默认关闭）
+  // { "enabled": true, "threshold": 0.75, "models": ["GLM-5.4", "Kimi-K3.1-Pro", "Qwen3.8-Flash-Next"], "judge": true, "judgeModel": null }
+  review: null,
   // 推理温度：选择题要稳定，默认低温
   temperature: 0.2,
   // 推理模型（DeepSeek-V4.1-Flash 等）的思考 token 也计入 max_tokens；
@@ -129,6 +132,9 @@ function loadConfig() {
   if (env.QUIZ_RECOGNIZE_MODE) cfg.recognizeMode = String(env.QUIZ_RECOGNIZE_MODE).toLowerCase();
   if (env.QUIZ_WATCH_INTERVAL) cfg.watchIntervalMs = Number(env.QUIZ_WATCH_INTERVAL);
   if (env.QUIZ_WATCH_ONCE != null && env.QUIZ_WATCH_ONCE !== '') cfg.watchOnce = env.QUIZ_WATCH_ONCE !== '0';
+  if (env.QUIZ_REVIEW != null && env.QUIZ_REVIEW !== '') {
+    cfg.review = { ...(cfg.review || {}), enabled: env.QUIZ_REVIEW !== '0' };
+  }
   cfg.baseURL = String(cfg.baseURL || '').replace(/\/+$/, '');
   if (cfg.vision && cfg.vision.baseURL) cfg.vision.baseURL = String(cfg.vision.baseURL).replace(/\/+$/, '');
   if (cfg.solver && cfg.solver.baseURL) cfg.solver.baseURL = String(cfg.solver.baseURL).replace(/\/+$/, '');

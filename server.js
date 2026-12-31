@@ -458,6 +458,7 @@ function createServer({ config } = {}) {
             answerText: q.answerText || '',
             reasoning: q.reasoning || '',
             confidence: q.confidence,
+            review: q.review || null,
           })),
           warnings: result.warnings || [],
           error: result.error || '',
@@ -543,7 +544,8 @@ function createServer({ config } = {}) {
             stem: q.stem,
             multi: q.multi,
             options: q.options.map((o) => ({ label: o.label, text: o.text })),
-          }))
+          })),
+          { onEvent: (e) => { if (e.stage === 'warn') console.warn('[复核]', e.message); } }
         );
 
         // 把坐标合回推理结果

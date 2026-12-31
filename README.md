@@ -2,7 +2,7 @@
 
 > 浏览器扩展 + 本地服务：自动识别网页里的选择题 / 填空题 / 大题（解答题），推理出答案，并可在页面上自动作答或点选。
 
-![Version](https://img.shields.io/badge/version-2.3.2-blue)
+![Version](https://img.shields.io/badge/version-2.3.3-blue)
 ![Node](https://img.shields.io/badge/node-%E2%89%A5%2018-brightgreen)
 ![Platform](https://img.shields.io/badge/browser-Chrome%20%7C%20Edge-blue)
 
@@ -94,10 +94,46 @@ npm run open-browser -- --channel msedge    # 用 Edge（端口 9223）
 - `solver`：解题模型（擅长推理），不填复用顶层配置
 - `apiKey` 支持 `"dsh:NAME"`（从 DSH 凭据读取，不落盘明文）、`"env:NAME"`（环境变量）、明文三种写法
 - `essayPrompt`：大题的作答风格提示词（可选）
+- `review`：**低置信度复核**（多模型独立作答 + 投票，默认关闭，见下文）
 
 也可以直接在扩展弹窗的「API 配置」里填 Base URL / API Key / 模型 / 大题风格，预设 DeepSeek Platform 与同济 URL。
 
 环境变量优先：`QUIZ_API_KEY`、`QUIZ_BASE_URL`、`QUIZ_MODEL`、`QUIZ_VISION_MODEL`、`QUIZ_PORT`、`QUIZ_AUTO_ADVANCE=1`、`QUIZ_RECOGNIZE_MODE=image`、`QUIZ_WATCH_INTERVAL` 等。
+
+## 低置信度复核（多模型投票）
+
+主模型给的 `confidence` 低于阈值时，把这道题再交给几个**不同的模型独立作答**（不给它们看主答案，避免被带偏），然后投票：
+
+| 情况 | 处理 |
+| --- | --- |
+| 超过半数模型答案一致 | 采用多数答案；一致同意置信度提到 ≥95%，3/4 同意提到 ≥90% |
+| 没有严格多数（如 2:1:1） | 调**裁判模型**（默认复用主模型）在候选答案里裁决，置信度 60% |
+| 裁判也失败 / 关闭裁判 | 保留主答案并降低置信度，标「复核存疑」 |
+| 某个复核模型报错 | 记入 `review.errors`，不影响其它模型；全部失败时保留原答案 |
+
+配置（`config.json`）：
+
+```json
+{
+  "review": {
+    "enabled": true,
+    "threshold": 0.75,
+    "models": ["glm-4.7", "kimi-k2", "qwen3-max"],
+    "judge": true,
+    "judgeModel": null,
+    "maxQuestions": 20,
+    "includeEssay": false
+  }
+}
+```
+
+- `threshold`：置信度低于它才复核；`0` 表示复核所有题，`1` 表示全部复核
+- `models`：复核模型名（复用当前 `solver` / 顶层配置的 baseURL 与 apiKey）；也可以写对象 `{"baseURL":"...","apiKey":"...","model":"..."}` 用独立服务
+- `judge`：没有严格多数时是否让裁判裁决；`judgeModel` 不填 = 用主模型
+- `maxQuestions`：一次最多复核多少道低置信度题（控制花费）；`includeEssay`：是否也复核解答题
+- 环境变量 `QUIZ_REVIEW=0` 可临时关闭；`apiKey` 为 `mock` 时不触发复核
+
+结果里每题会多一个 `review` 字段：`{changed, consensus, viaJudge, agree, total, votes:[{model,answer,confidence,primary}], originalAnswer, originalConfidence, errors}`。网页界面与扩展监测浮层会显示「复核通过 / 复核改答 / 复核裁决 / 复核存疑」徽章及每个模型的投票明细。
 
 ## 项目结构
 
@@ -111,6 +147,13 @@ test/                回归测试（node test/<name>.js）
 ```
 
 ## 版本更新日志
+
+### v2.3.3（2026.12.30）
+
+Pull Requests from Dr-Jeerry
+- 新增**低置信度复核（多模型投票）**：`review.enabled` 打开后，主模型 `confidence` 低于 `threshold` 的题会交给 `review.models` 里的多个模型独立作答（不暴露主答案），按多数表决改答案/提升置信度；没有严格多数时由裁判模型（默认主模型）裁决；个别模型失败不影响整体，全部失败保留原答案。
+- 复核结果写入每题的 `review` 字段（票数、各模型答案、原始答案、是否改答、错误），并在网页界面、扩展监测浮层显示「复核通过 / 复核改答 / 复核裁决 / 复核存疑」徽章与投票明细。
+- 配置新增 `review` 段（`config.example.json` 有模板），环境变量 `QUIZ_REVIEW=0` 可临时关闭；`mock` 模式不触发复核。
 
 ### v2.3.2（2026.12.28）
 
