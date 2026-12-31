@@ -2,7 +2,7 @@
 
 > 浏览器扩展 + 本地服务：自动识别网页里的选择题 / 填空题 / 大题（解答题），推理出答案，并可在页面上自动作答或点选。
 
-![Version](https://img.shields.io/badge/version-2.3.4-blue)
+![Version](https://img.shields.io/badge/version-2.3.5-blue)
 ![Node](https://img.shields.io/badge/node-%E2%89%A5%2018-brightgreen)
 ![Platform](https://img.shields.io/badge/browser-Chrome%20%7C%20Edge-blue)
 
@@ -100,6 +100,43 @@ npm run open-browser -- --channel msedge    # 用 Edge（端口 9223）
 
 环境变量优先：`QUIZ_API_KEY`、`QUIZ_BASE_URL`、`QUIZ_MODEL`、`QUIZ_VISION_MODEL`、`QUIZ_PORT`、`QUIZ_AUTO_ADVANCE=1`、`QUIZ_RECOGNIZE_MODE=image`、`QUIZ_WATCH_INTERVAL` 等。
 
+## 用量与余额（消耗了多少 Token、模型还剩多少钱）
+
+每次模型返回都会带回 `usage`（提示/补全 token 数），QuizSolver 把它累计下来：
+
+- 网页界面顶部有「模型用量与余额」卡片：**余额、累计 Token、今日 Token、累计花费**，以及按模型/按阶段的明细表；
+- 浏览器扩展弹窗底部有折叠的「模型用量与余额」面板；
+- 监测模式浮层的时间行会显示本次识别的消耗（`本次消耗 N token（入 X / 出 Y）`）；
+- 每次作答的结果里也带本次 `usage`（网页结果头部显示「消耗 N token」）。
+
+数据保存在 `out/usage.json`（可用环境变量 `QUIZ_USAGE_FILE` 换路径），累计口径包括：`totals`、`byModel`、`byKind`（vision/extract/solve/review/judge）、`byDay`、最近 60 条 `recent`。网页界面有「清零」按钮（`POST /api/usage/reset`）。
+
+**花费估算**：在 `config.json` 里配单价（单位：元 / 每百万 token），网页界面也可以直接填：
+
+```json
+"pricing": {
+  "currency": "CNY",
+  "models": {
+    "deepseek-chat": { "input": 2, "output": 8 }
+  }
+}
+```
+
+不配单价时 token 照常统计，花费显示「未配置单价」。
+
+**余额**：
+
+- DeepSeek 官方接口（`GET /user/balance`）支持自动查询，60 秒缓存，界面显示总余额/赠送/充值；
+- 其它服务（包括同济网关）没有公开余额接口，会显示「不可查询」并提示，此时在 `config.json` 里手填：
+
+  ```json
+  "balance": { "amount": 88.5, "currency": "CNY" }
+  ```
+
+  或在网页界面的用量卡片里填「手填余额」。手填余额不会自动扣减，只是展示。
+
+接口：`GET /api/usage`（`?balance=0` 只取 token、`?refresh=1` 强制刷新余额）、`POST /api/usage/reset`、`POST /api/usage/config`（保存单价/手填余额）。
+
 ## 低置信度复核（多模型投票）
 
 主模型给的 `confidence` 低于阈值时，把这道题再交给几个**不同的模型独立作答**（不给它们看主答案，避免被带偏），然后投票：
@@ -149,6 +186,16 @@ test/                回归测试（node test/<name>.js）
 ```
 
 ## 版本更新日志
+
+### v2.3.5（2026.12.31）
+
+Pull Requests from Dr-Jeerry
+- 新增**模型用量与余额**功能：
+  - 每次模型响应按 `usage` 记账并落盘到 `out/usage.json`，统计累计 / 今日 token、按模型、按阶段（vision/extract/solve/review/judge）、按日期与最近 60 条明细；
+  - 网页界面顶部新增「模型用量与余额」卡片（余额、累计 Token、今日 Token、累计花费、明细表），支持手填余额与单价、刷新、清零；
+  - 扩展弹窗底部新增折叠的「模型用量与余额」面板；监测浮层与作答结果显示本次消耗的 token；
+  - `pricing` 配置按每百万 token 估算花费；`balance` 支持手填，DeepSeek 官方支持自动查询 `/user/balance`（其它服务商提示不可查询）；
+  - 新增接口 `GET /api/usage`、`POST /api/usage/reset`、`POST /api/usage/config`，`/api/solve-json`、`/api/solve-page`、`/api/watch`、`/api/visual` 返回本次 `usage`。
 
 ### v2.3.4（2026.12.30）
 

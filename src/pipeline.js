@@ -35,6 +35,11 @@ const { ensureOutDir, saveShot } = require('./shots');
  * （实测 Edge 上第 4 题四个选项 text 全是空串，模型只能瞎猜 A，而正确答案是 C），
  * 而网页文本里选项是完整的。所以同题干时要做「补全」而不是「跳过」。
  */
+function usageOf(llm) {
+  // 桩模型（测试用）可能没有 _delta；用量只是附加信息，不能因为取不到就中断识别。
+  try { return typeof llm?._delta === 'function' ? llm._delta() : null; } catch (_) { return null; }
+}
+
 function mergeQuestions(lists) {
   const out = [];
   const at = new Map(); // 题干指纹 → 在 out 里的下标
@@ -762,7 +767,7 @@ async function runWatch({ attach, url, pageMatch, settings, llm, result, warn, o
       const cached = sig ? seen.get(sig) : null;
       if (cached) {
         result.questions = cached;
-        onEvent?.({ stage: 'watch', message: '页面已识别过（缓存）', progress: 0.9, questions: cached });
+        onEvent?.({ stage: 'watch', message: '页面已识别过（缓存）', progress: 0.9, questions: cached, usage: usageOf(llm) });
         await new Promise((r) => setTimeout(r, intervalMs));
         continue;
       }
@@ -778,7 +783,7 @@ async function runWatch({ attach, url, pageMatch, settings, llm, result, warn, o
         const solved = await recognizeAndSolve({ shots, text, cfg: settings, llm, onEvent, warn });
         result.questions = solved;
         if (sig) seen.set(sig, solved);
-        onEvent?.({ stage: 'watch', message: solved.length ? `识别到 ${solved.length} 道题` : '本页没有识别到题目', progress: 0.9, questions: solved });
+        onEvent?.({ stage: 'watch', message: solved.length ? `识别到 ${solved.length} 道题` : '本页没有识别到题目', progress: 0.9, questions: solved, usage: usageOf(llm) });
         // 识别一次就停：这一页识别出题目后结束监测，不再等用户翻页
         if (settings.watchOnce && solved.length) break;
       } catch (e) {

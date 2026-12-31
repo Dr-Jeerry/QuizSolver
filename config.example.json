@@ -60,5 +60,13 @@
   "maxScreenshotHeight": 6000,
 
   "port": 7788,
-  "extraSystemPrompt": ""
+  "extraSystemPrompt": "",
+
+  "pricing": {
+    "currency": "CNY",
+    "models": {
+      "deepseek-chat": { "input": 2, "output": 8 }
+    }
+  },
+  "balance": null
 }

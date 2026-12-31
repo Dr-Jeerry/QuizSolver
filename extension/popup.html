@@ -2,14 +2,14 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
-<title>QuizSolver v2.3.4</title>
+<title>QuizSolver v2.3.5</title>
 <link rel="stylesheet" href="popup.css" />
 <link rel="stylesheet" href="vendor/katex/katex.min.css" />
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>QuizSolver v2.3.4</h1>
+    <h1>QuizSolver v2.3.5</h1>
     <div class="url" id="url">读取当前页面…</div>
   </header>
 
@@ -156,6 +156,18 @@
   <div class="bar"><div id="bar" class="bar-in"></div></div>
 
   <div id="results" class="results"></div>
+
+  <details class="usagebox" id="usageBox">
+    <summary>模型用量与余额 <span id="usageMini" class="hint2"></span></summary>
+    <div class="usage-row"><span>余额</span><b id="uBalance">—</b><span class="hint2" id="uBalanceSub"></span></div>
+    <div class="usage-row"><span>累计 Token</span><b id="uTotal">—</b><span class="hint2" id="uTotalSub"></span></div>
+    <div class="usage-row"><span>今日 Token</span><b id="uToday">—</b><span class="hint2" id="uTodaySub"></span></div>
+    <div class="usage-row"><span>累计花费</span><b id="uCost">—</b><span class="hint2" id="uCostSub"></span></div>
+    <div class="usage-actions">
+      <button id="usageRefresh" class="ghost tiny">刷新</button>
+      <span class="hint2">统计来自模型响应的 usage，保存在 out/usage.json</span>
+    </div>
+  </details>
 
   <div class="verline">
     <span id="ver">v-</span>
