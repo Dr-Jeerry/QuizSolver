@@ -2,7 +2,7 @@
 
 > 浏览器扩展 + 本地服务：自动识别网页里的选择题 / 填空题 / 大题（解答题），推理出答案，并可在页面上自动作答或点选。
 
-![Version](https://img.shields.io/badge/version-2.3.6-blue)
+![Version](https://img.shields.io/badge/version-2.3.7-blue)
 ![Node](https://img.shields.io/badge/node-%E2%89%A5%2018-brightgreen)
 ![Platform](https://img.shields.io/badge/browser-Chrome%20%7C%20Edge-blue)
 
@@ -186,6 +186,12 @@ test/                回归测试（node test/<name>.js）
 ```
 
 ## 版本更新日志
+
+### v2.3.7（2026.12.31）
+
+Pull Requests from Dr-Jeerry
+- 修复用量卡片在「单价表里没有当前模型」时把 0 元显示成已配置单价的问题：现在只有在实际用过的模型能匹配到单价时才显示花费，否则显示「未配置单价」（`src/usage.js` 的 `getUsage`）。
+- 自动清理过期截图：`out/` 下 `page*/watch*/visual*/tab*/shot*` 截图默认只保留最近 100 张（`QUIZ_SHOT_KEEP` 可调，设 0 关闭），不再无限增长；不触碰其它文件（`src/shots.js`）。
 
 ### v2.3.6（2026.12.31）
 
