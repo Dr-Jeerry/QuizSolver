@@ -9,3 +9,9 @@ config.json
 
 # 日志
 *.log
+
+# 运行时 PID 文件
+server.pid
+
+# 本地宿主配置（含本机路径，由 install-host.bat 生成）
+native-host/com.quizsolver.host.json

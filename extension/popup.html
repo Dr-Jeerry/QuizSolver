@@ -2,16 +2,22 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
-<title>QuizSolver v2.3.5</title>
+<title>QuizSolver v2.3.6</title>
 <link rel="stylesheet" href="popup.css" />
 <link rel="stylesheet" href="vendor/katex/katex.min.css" />
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>QuizSolver v2.3.5</h1>
+    <h1>QuizSolver v2.3.6</h1>
     <div class="url" id="url">读取当前页面…</div>
   </header>
+
+  <div class="row" id="srvRow">
+    <span class="hint2" id="srvStatus" style="margin:0">服务：检测中…</span>
+    <button id="srvStart" class="mini" type="button">启动服务</button>
+    <button id="srvStop" class="mini ghost" type="button">停止服务</button>
+  </div>
 
   <div class="row">
     <label class="chk"><input type="checkbox" id="autoClick" checked /> 自动点选答案</label>

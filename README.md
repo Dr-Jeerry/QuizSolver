@@ -2,7 +2,7 @@
 
 > 浏览器扩展 + 本地服务：自动识别网页里的选择题 / 填空题 / 大题（解答题），推理出答案，并可在页面上自动作答或点选。
 
-![Version](https://img.shields.io/badge/version-2.3.5-blue)
+![Version](https://img.shields.io/badge/version-2.3.6-blue)
 ![Node](https://img.shields.io/badge/node-%E2%89%A5%2018-brightgreen)
 ![Platform](https://img.shields.io/badge/browser-Chrome%20%7C%20Edge-blue)
 
@@ -186,6 +186,14 @@ test/                回归测试（node test/<name>.js）
 ```
 
 ## 版本更新日志
+
+### v2.3.6（2026.12.31）
+
+- 新增后台启动 / 停止脚本：`start-bg.bat`（后台隐藏启动，无需保持窗口开启）、`stop.bat`（结束进程）。
+- 新增本地宿主（Native Messaging）：`native-host/` 下的 `native-host.js`（启动/停止/状态控制）、`install-host.bat`（安装到 Edge 注册表）、`uninstall-host.bat`（卸载）。
+- 扩展面板新增「启动服务 / 停止服务」按钮，并在使用（监测 / 作答）时自动后台启动本地服务。
+- `server.js` 启动时写入 `server.pid`，供停止脚本 / 宿主结束进程。
+- `.gitignore` 忽略 `server.pid` 与本地宿主配置。
 
 ### v2.3.5（2026.12.31）
 

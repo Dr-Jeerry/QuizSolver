@@ -101,6 +101,7 @@ button.primary:disabled { opacity: .55; cursor: default; }
   border: 1px solid var(--border-strong); border-radius: 4px; font-size: 11px;
 }
 .hint2 { font-size: 11px; line-height: 1.45; margin: 6px 0 2px; color: var(--text-faint); }
+#srvStatus.down { color: var(--red); }
 .pagehead { font-size: 11px; color: var(--accent-light); text-align: center; margin: 2px 0 8px; }
 
 button.primary.alt { background: var(--green); }

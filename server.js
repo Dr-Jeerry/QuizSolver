@@ -720,12 +720,24 @@ if (require.main === module) {
   server.headersTimeout = 125000;
 
   server.listen(cfg.port, '127.0.0.1', () => {
+    // 写 PID 文件，供 stop.bat / 原生宿主结束进程
+    try {
+      fs.writeFileSync(path.join(ROOT, 'server.pid'), String(process.pid));
+    } catch (_) {}
     console.log(`\n  QuizSolver 已启动： http://127.0.0.1:${cfg.port}\n`);
     console.log(`  模型：${cfg.model}${cfg.visionModel ? ' / 视觉：' + cfg.visionModel : ''}`);
     console.log(`  接口：${cfg.baseURL}`);
     console.log(`  密钥：${cfg.apiKey ? '已配置' : '未配置（请在 config.json 填写 apiKey）'}`);
     console.log(`  附加模式：${cfg.attachURL}（浏览器需带 --remote-debugging-port 启动）\n`);
   });
+
+  // 退出时清理 PID 文件
+  const cleanup = () => {
+    try { fs.unlinkSync(path.join(ROOT, 'server.pid')); } catch (_) {}
+    process.exit(0);
+  };
+  process.on('SIGINT', cleanup);
+  process.on('SIGTERM', cleanup);
 }
 
 module.exports = { createServer };

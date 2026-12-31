@@ -11,7 +11,7 @@
 
 const DEFAULT_SERVER = 'http://127.0.0.1:7788';
 // 版本页脚：发布时改这里（版本号本身在 manifest.json / package.json / background.js）
-const RELEASE_DATE = '2026.12.25';
+const RELEASE_DATE = '2026.12.31';
 const AUTHORS = 'Jeerry v1.0、HaneDaniko v2.0';
 const $ = (s) => document.querySelector(s);
 let tabId = null;
@@ -131,6 +131,83 @@ async function initTheme() {
 async function getServer() {
   const { server } = await chrome.storage.local.get('server');
   return (server || DEFAULT_SERVER).replace(/\/+$/, '');
+}
+
+/* ------------------------------------------------------------------ *
+ * 本地服务控制（Native Messaging）：启动 / 停止 / 状态 + 自动启动
+ * ------------------------------------------------------------------ */
+
+const NATIVE_HOST = 'com.quizsolver.host';
+
+function sendNative(msg) {
+  return new Promise((resolve) => {
+    try {
+      if (!chrome.runtime || !chrome.runtime.sendNativeMessage) return resolve(null);
+      chrome.runtime.sendNativeMessage(NATIVE_HOST, msg, (resp) => {
+        if (chrome.runtime.lastError) resolve(null);
+        else resolve(resp || null);
+      });
+    } catch (_) {
+      resolve(null);
+    }
+  });
+}
+
+async function probeServer() {
+  try {
+    const server = await getServer();
+    const res = await fetch(server + '/api/ext-version', { cache: 'no-store' });
+    if (res.ok) return true;
+  } catch (_) {}
+  return false;
+}
+
+/** 确保本地服务在运行：已运行直接返回；否则用原生宿主后台启动并等待就绪。 */
+async function ensureServer() {
+  if (await probeServer()) return true;
+  const r = await sendNative({ action: 'start' });
+  if (!r || !r.ok) return false;
+  for (let i = 0; i < 20; i++) {
+    await sleep(250);
+    if (await probeServer()) return true;
+  }
+  return false;
+}
+
+async function refreshServerStatus() {
+  const el = $('#srvStatus');
+  if (!el) return;
+  const up = await probeServer();
+  el.textContent = up ? '服务：运行中' : '服务：未运行';
+  el.classList.toggle('down', !up);
+}
+
+async function startServerNative() {
+  const el = $('#srvStatus');
+  if (!el) return;
+  el.textContent = '服务：启动中…';
+  el.classList.remove('down');
+  const r = await sendNative({ action: 'start' });
+  if (!r || !r.ok) {
+    el.textContent = '服务：启动失败（请运行 native-host\\install-host.bat 安装宿主，或双击 start-bg.bat）';
+    el.classList.add('down');
+    return;
+  }
+  let up = false;
+  for (let i = 0; i < 20; i++) {
+    await sleep(250);
+    if (await probeServer()) { up = true; break; }
+  }
+  el.textContent = up ? '服务：运行中' : '服务：启动中（未就绪）';
+  el.classList.toggle('down', !up);
+}
+
+async function stopServerNative() {
+  const el = $('#srvStatus');
+  if (!el) return;
+  await sendNative({ action: 'stop' });
+  el.textContent = '服务：已停止';
+  el.classList.add('down');
 }
 
 /** 注入公共脚本并确认可用 */
@@ -363,6 +440,11 @@ async function init() {
   });
   $('#apiSave').addEventListener('click', saveApiConfig);
   loadApiConfig();
+
+  // 服务启动 / 停止按钮（原生宿主）
+  $('#srvStart').addEventListener('click', startServerNative);
+  $('#srvStop').addEventListener('click', stopServerNative);
+  refreshServerStatus();
 }
 
 /**
@@ -505,6 +587,10 @@ async function toggleWatch() {
     }
 
     const server = await getServer();
+    if (!(await ensureServer())) {
+      $('#watchHint').textContent = '本地服务未启动。请点上方「启动服务」，或双击项目根目录的 start-bg.bat。';
+      return;
+    }
     // 站点配置优先，其次才是上面的全局勾选
     const { siteRules } = await chrome.storage.local.get('siteRules');
     const { rule } = findSiteRule(siteRules || {}, hostKey(currentUrl));
@@ -663,6 +749,7 @@ async function waitForNav(targetNo, beforeNo, beforeSig, timeoutMs) {
 
 /** 单页：识别 → 推理 → 点选。返回 {ok, result} */
 async function solveCurrent(tab) {
+  if (!(await ensureServer())) throw new Error('本地服务未启动：请点「启动服务」或双击 start-bg.bat');
   const { page, shots } = await collect(tab);
   const server = await getServer();
 
