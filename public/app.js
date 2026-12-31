@@ -8,10 +8,12 @@ fetch('/api/config')
   .then((r) => r.json())
   .then((c) => {
     $('#meta').innerHTML =
-      `模型 <b>${escapeHtml(c.model)}</b>` +
-      (c.visionModel && c.visionModel !== c.model ? ` · 视觉 <b>${escapeHtml(c.visionModel)}</b>` : '') +
-      ` · 接口 ${escapeHtml(c.baseURL)} · 密钥 ` +
-      (c.hasKey ? '<span style="color:#2fbf71">已配置</span>' : '<span style="color:#e5534b">未配置</span>');
+      `<span class="m"><span class="m-k">模型</span> <b>${escapeHtml(c.model)}</b></span>` +
+      (c.visionModel && c.visionModel !== c.model
+        ? `<span class="m"><span class="m-k">视觉</span> <b>${escapeHtml(c.visionModel)}</b></span>`
+        : '') +
+      `<span class="m m-url" title="${escapeHtml(c.baseURL)}"><span class="m-k">接口</span> <span class="m-v">${escapeHtml(c.baseURL)}</span></span>` +
+      `<span class="m m-key ${c.hasKey ? '' : 'bad'}">${c.hasKey ? '密钥已配置' : '密钥未配置'}</span>`;
     state.model = c.model || '';
     if ($('#priceModel')) $('#priceModel').textContent = state.model ? '当前解题模型：' + state.model : '';
     $('#autoClick').checked = !!c.autoClick;
@@ -32,17 +34,35 @@ fetch('/api/config')
   .catch(() => {});
 
 /* ---------- 标签页 ---------- */
-document.querySelectorAll('.tab').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    state.tab = btn.dataset.tab;
-    $('#pane-attach').classList.toggle('hidden', state.tab !== 'attach');
-    $('#pane-url').classList.toggle('hidden', state.tab !== 'url');
-    $('#pane-image').classList.toggle('hidden', state.tab !== 'image');
-    if (state.tab === 'attach' && !$('#tabs').dataset.loaded) refreshTabs();
+const tabButtons = Array.from(document.querySelectorAll('.tab'));
+function activateTab(btn) {
+  tabButtons.forEach((b) => {
+    const on = b === btn;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+    b.tabIndex = on ? 0 : -1;
+  });
+  state.tab = btn.dataset.tab;
+  $('#pane-attach').classList.toggle('hidden', state.tab !== 'attach');
+  $('#pane-url').classList.toggle('hidden', state.tab !== 'url');
+  $('#pane-image').classList.toggle('hidden', state.tab !== 'image');
+  if (state.tab === 'attach' && !$('#tabs').dataset.loaded) refreshTabs();
+}
+tabButtons.forEach((btn, i) => {
+  btn.addEventListener('click', () => activateTab(btn));
+  btn.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
+    e.preventDefault();
+    let n = i;
+    if (e.key === 'ArrowRight') n = (i + 1) % tabButtons.length;
+    else if (e.key === 'ArrowLeft') n = (i - 1 + tabButtons.length) % tabButtons.length;
+    else if (e.key === 'Home') n = 0;
+    else n = tabButtons.length - 1;
+    tabButtons[n].focus();
+    activateTab(tabButtons[n]);
   });
 });
+tabButtons.forEach((b) => { b.tabIndex = b.classList.contains('active') ? 0 : -1; });
 
 /* ---------- 已打开的标签页 ---------- */
 $('#refresh').addEventListener('click', refreshTabs);
@@ -111,9 +131,19 @@ async function refreshTabs() {
     const res = await fetch('/api/tabs?endpoint=' + encodeURIComponent(state.endpoint));
     const data = await res.json();
     if (!data.ok) {
+      const full = String(data.error || '连接失败');
+      const cut = full.indexOf('。');
+      const brief = cut > 0 ? full.slice(0, cut + 1) : full;
       box.innerHTML =
-        `<div class="err">${escapeHtml(data.error || '连接失败')}</div>` +
-        `<div class="hint">启动方式：<code>npm run open-browser</code></div>`;
+        `<div class="alert danger" role="alert">` +
+        `<span class="a-ico" aria-hidden="true">!</span>` +
+        `<div class="a-body"><div class="a-title">未连接到浏览器</div>` +
+        `<div>${escapeHtml(brief)}</div>` +
+        `<div class="a-hint">先运行 <code>npm run open-browser</code> 启动一个可附加的浏览器，或安装 <code>extension/</code> 目录下的扩展直接在题目页点图标。</div>` +
+        (full.length > brief.length
+          ? `<details class="a-more"><summary>查看详细错误</summary><div>${escapeHtml(full)}</div></details>`
+          : '') +
+        `</div></div>`;
       return;
     }
     if (!data.tabs.length) {
@@ -128,7 +158,7 @@ async function refreshTabs() {
         // 但标灰并禁止选中——不然用户会以为「我明明开着页面，怎么没有」。
         const cls = t.junk ? 'tabrow junk' : 'tabrow';
         const tag = t.junk ? '<span class="jtag">浏览器页</span>' : '';
-        return `<div class="${cls}" data-url="${escapeHtml(t.url)}" data-junk="${t.junk ? '1' : ''}">
+        return `<div class="${cls}" role="button" tabindex="${t.junk ? '-1' : '0'}" aria-disabled="${t.junk ? 'true' : 'false'}" data-url="${escapeHtml(t.url)}" data-junk="${t.junk ? '1' : ''}">
           <span class="idx">${i + 1}</span>
           <span class="t" title="${escapeHtml(t.url)}">${escapeHtml(t.title || '(无标题)')}</span>
           <span class="host">${escapeHtml(host)}${tag}</span>
@@ -136,7 +166,7 @@ async function refreshTabs() {
       })
       .join('');
     box.querySelectorAll('.tabrow').forEach((row) => {
-      row.addEventListener('click', () => {
+      const pick = () => {
         if (row.dataset.junk === '1') {
           setStatus('这是浏览器自带的页面（新标签页/空白页），不是题目页。请在浏览器里打开题目页后再点「刷新标签页」。');
           return;
@@ -145,6 +175,12 @@ async function refreshTabs() {
         row.classList.add('sel');
         state.selected = row.dataset.url;
         setStatus('已选择：' + state.selected.slice(0, 90));
+      };
+      row.addEventListener('click', pick);
+      row.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        pick();
       });
     });
 
@@ -178,6 +214,11 @@ drop.addEventListener('drop', (e) => {
 fileInput.addEventListener('change', () => {
   addFiles(Array.from(fileInput.files || []));
   fileInput.value = '';
+});
+drop.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  fileInput.click();
 });
 
 function addFiles(files) {
@@ -377,7 +418,10 @@ function setStatus(msg, isErr) {
   el.className = 'status' + (isErr ? ' err' : '');
 }
 function setProgress(p) {
-  $('#bar').style.width = Math.round(Math.max(0, Math.min(1, p)) * 100) + '%';
+  const v = Math.max(0, Math.min(1, p));
+  const bar = $('#bar');
+  bar.style.width = Math.round(v * 100) + '%';
+  if (bar.parentElement) bar.parentElement.classList.toggle('active', v > 0 && v < 1);
 }
 
 /* ---------- 监测模式渲染 ---------- */
