@@ -2,7 +2,7 @@
 
 > 浏览器扩展 + 本地服务：自动识别网页里的选择题 / 填空题 / 大题（解答题），推理出答案，并可在页面上自动作答或点选。
 
-![Version](https://img.shields.io/badge/version-2.3.7-blue)
+![Version](https://img.shields.io/badge/version-2.3.8-blue)
 ![Node](https://img.shields.io/badge/node-%E2%89%A5%2018-brightgreen)
 ![Platform](https://img.shields.io/badge/browser-Chrome%20%7C%20Edge-blue)
 
@@ -111,7 +111,7 @@ npm run open-browser -- --channel msedge    # 用 Edge（端口 9223）
 
 数据保存在 `out/usage.json`（可用环境变量 `QUIZ_USAGE_FILE` 换路径），累计口径包括：`totals`、`byModel`、`byKind`（vision/extract/solve/review/judge）、`byDay`、最近 60 条 `recent`。网页界面有「清零」按钮（`POST /api/usage/reset`）。
 
-**花费估算**：在 `config.json` 里配单价（单位：元 / 每百万 token），网页界面也可以直接填：
+**花费估算**：在 `config.json` 里配单价（单位：`pricing.currency` 每百万 token；`CNY` 显示 `¥`、`USD` 显示 `$`），网页界面也可以直接填：
 
 ```json
 "pricing": {
@@ -123,6 +123,8 @@ npm run open-browser -- --channel msedge    # 用 Edge（端口 9223）
 ```
 
 不配单价时 token 照常统计，花费显示「未配置单价」。
+
+网页界面和扩展弹窗的今日 Token 一行会显示今日花费，明细表按模型列出花费；网页界面保存单价时只会更新当前解题模型的条目，其它模型（视觉、复核）已有的单价不会被覆盖，`default` / `*` 兜底单价也会保留。页面在后台标签页时不会每 30 秒轮询用量，切回页面后立即刷新。
 
 **余额**：
 
@@ -186,6 +188,14 @@ test/                回归测试（node test/<name>.js）
 ```
 
 ## 版本更新日志
+
+### v2.3.8（2026.12.31）
+
+Pull Requests from Dr-Jeerry
+- 修复花费币种显示：`pricing.currency` 为 `USD` 时网页界面和扩展弹窗仍显示 `¥`，现在按配置的币种显示（`public/app.js`、`extension/popup.js`）。
+- 今日 Token 一行新增今日花费；明细表新增按模型的花费列。
+- 修复在网页界面保存单价时会把其它模型的单价（视觉 / 复核模型）覆盖掉的问题：现在只更新当前解题模型，并保留其它条目。
+- 网页界面单价区显示当前解题模型名；页面在后台时不再轮询用量，切回时立即刷新。
 
 ### v2.3.7（2026.12.31）
 
