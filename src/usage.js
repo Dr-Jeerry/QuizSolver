@@ -172,7 +172,12 @@ function getUsage(pricing) {
   const u = readUsage();
   const today = localDateKey();
   const todayBucket = { ...emptyBucket(), ...(u.byDay[today] || {}) };
-  const priced = !!priceOf(pricing, '__any__') || !!pricing;
+  // 「已配置单价」必须至少有一个实际用过的模型能匹配到价格；
+  // 以前只要 pricing 对象非空就为 true，给别的模型记账后界面会显示「¥0.00」而不是「未配置单价」。
+  const models = Object.keys(u.byModel || {});
+  const priced = !!pricing && (models.length
+    ? models.some((m) => priceOf(pricing, m) != null)
+    : (!!(pricing.models && Object.keys(pricing.models).length) || !!pricing.default || !!pricing['*']));
   return {
     ...u,
     today: { date: today, ...todayBucket },
