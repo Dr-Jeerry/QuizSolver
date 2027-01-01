@@ -2,7 +2,7 @@
 
 > 浏览器扩展 + 本地服务：自动识别网页里的选择题 / 填空题 / 大题（解答题），推理出答案，并可在页面上自动作答或点选。
 
-![Version](https://img.shields.io/badge/version-2.3.8-blue)
+![Version](https://img.shields.io/badge/version-2.3.9-blue)
 ![Node](https://img.shields.io/badge/node-%E2%89%A5%2018-brightgreen)
 ![Platform](https://img.shields.io/badge/browser-Chrome%20%7C%20Edge-blue)
 
@@ -188,6 +188,14 @@ test/                回归测试（node test/<name>.js）
 ```
 
 ## 版本更新日志
+
+### v2.3.9（2026.12.31）
+
+Pull Requests from Dr-Jeerry
+- 网页界面换新：统一卡片、圆角、配色与间距，顶部改为模型 / 视觉 / 接口 / 密钥状态标签；三块功能合并到一张工作台卡片里，空状态和进度提示更清楚。
+- 三个模式改成可键盘操作的标签页（`←` / `→` / `Home` / `End`）；高级选项排成一行，窄屏自动折行，手机上不再横向溢出。
+- 结果卡片的答案、多选标记、解析和点选状态重新排版；用量与余额区改成四个指标格 + 价格明细表，手机上也能直接查看和编辑单价。
+- 走查与清理：连接失败时只显示简短说明并把完整报错折叠起来，修正了标签页与按钮的 ARIA 状态。
 
 ### v2.3.8（2026.12.31）
 

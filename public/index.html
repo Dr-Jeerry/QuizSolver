@@ -3,93 +3,121 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>QuizSolver v2.3.8</title>
+<meta name="color-scheme" content="dark" />
+<title>QuizSolver v2.3.9</title>
 <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-<header>
-  <h1>QuizSolver v2.3.8</h1>
-  <div class="meta" id="meta">读取配置…</div>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">Q</div>
+      <div class="brand-text">
+        <h1>QuizSolver <span class="ver-chip">v2.3.9</span></h1>
+        <div class="meta" id="meta">读取配置…</div>
+      </div>
+    </div>
+  </div>
 </header>
 
 <main>
-  <section class="card">
-    <div class="tabs">
-      <button class="tab active" data-tab="attach">已打开的网页</button>
-      <button class="tab" data-tab="url">网址模式</button>
-      <button class="tab" data-tab="image">图片模式</button>
+  <section class="card workspace">
+    <div class="tabs" role="tablist" aria-label="输入方式">
+      <button class="tab active" data-tab="attach" role="tab" aria-selected="true" aria-controls="pane-attach" id="tabBtn-attach">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2"/></svg>
+        已打开的网页
+      </button>
+      <button class="tab" data-tab="url" role="tab" aria-selected="false" aria-controls="pane-url" id="tabBtn-url">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>
+        网址模式
+      </button>
+      <button class="tab" data-tab="image" role="tab" aria-selected="false" aria-controls="pane-image" id="tabBtn-image">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>
+        图片模式
+      </button>
     </div>
 
-    <div class="pane" id="pane-attach">
-      <label>浏览器调试端口</label>
+    <div class="pane" id="pane-attach" role="tabpanel" aria-labelledby="tabBtn-attach">
+      <label class="lbl" for="endpoint">浏览器调试端口</label>
       <div class="row">
-        <input id="endpoint" type="text" placeholder="http://127.0.0.1:9222" />
-        <button id="refresh" class="ghost">刷新标签页</button>
-        <button id="diag" class="ghost">诊断页面</button>
+        <input id="endpoint" type="text" placeholder="http://127.0.0.1:9222" autocomplete="off" spellcheck="false" />
+        <button id="refresh" class="ghost" type="button">刷新标签页</button>
+        <button id="diag" class="ghost" type="button">诊断页面</button>
       </div>
       <div id="tabs" class="tablist"><div class="hint">点「刷新标签页」列出当前已打开的页面。</div></div>
       <pre id="diagOut" class="diagout" hidden></pre>
-      <p class="hint">
-        需要浏览器以调试端口启动。运行 <code>npm run open-browser</code> 会打开一个可附加的浏览器，
-        或者安装 <code>extension/</code> 目录下的浏览器扩展，直接在题目页面点一下。
-      </p>
     </div>
 
-    <div class="pane hidden" id="pane-url">
-      <label>题目页面网址</label>
-      <input id="url" type="url" placeholder="https://example.com/quiz/123" />
+    <div class="pane hidden" id="pane-url" role="tabpanel" aria-labelledby="tabBtn-url">
+      <label class="lbl" for="url">题目页面网址</label>
+      <input id="url" type="url" placeholder="https://example.com/quiz/123" autocomplete="off" spellcheck="false" />
       <p class="hint">需登录的站点：在 config.json 设置 userDataDir 指向一个已登录的 Chrome 配置目录，并把 headless 设为 false。</p>
     </div>
 
-    <div class="pane hidden" id="pane-image">
-      <label>题目图片（可多选 / 可拖拽）</label>
-      <div id="drop" class="drop">
+    <div class="pane hidden" id="pane-image" role="tabpanel" aria-labelledby="tabBtn-image">
+      <label class="lbl" for="files">题目图片（可多选 / 可拖拽）</label>
+      <div id="drop" class="drop" role="button" tabindex="0" aria-label="点击或拖拽图片到这里">
         <input id="files" type="file" accept="image/*" multiple hidden />
-        <span>点击或拖拽图片到这里</span>
+        <svg class="drop-ico" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 16v2a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-2"/></svg>
+        <span class="drop-title">点击或拖拽图片到这里</span>
+        <span class="drop-sub">支持多张，PNG / JPG / WebP</span>
       </div>
       <div id="thumbs" class="thumbs"></div>
     </div>
 
-    <div class="options">
-      <label class="chk"><input type="checkbox" id="autoClick" checked /> 自动点选答案</label>
-      <label class="chk"><input type="checkbox" id="autoAdvance" /> 逐题作答（自动下一题）</label>
-      <label class="chk"><input type="checkbox" id="autoSubmit" /> 自动提交</label>
-      <label class="chk"><input type="checkbox" id="showBrowser" /> 显示浏览器窗口</label>
+    <div class="settings">
+      <div class="settings-head">
+        <span class="settings-title">作答设置</span>
+        <span class="settings-note">「实时监测」只读识别，不会点击页面</span>
+      </div>
+      <div class="options">
+        <label class="chk"><input type="checkbox" id="autoClick" checked /> 自动点选答案</label>
+        <label class="chk"><input type="checkbox" id="autoAdvance" /> 逐题作答（自动下一题）</label>
+        <label class="chk"><input type="checkbox" id="autoSubmit" /> 自动提交</label>
+        <label class="chk"><input type="checkbox" id="showBrowser" /> 显示浏览器窗口</label>
+      </div>
+
+      <div class="options sub">
+        <label class="ctl">识别方式
+          <select id="recognizeMode">
+            <option value="auto">截图 + 网页文本（默认，更准）</option>
+            <option value="image">只认截图（等同图片模式）</option>
+          </select>
+        </label>
+        <label class="ctl">点击方式
+          <select id="clickMode">
+            <option value="dom">DOM 结构（默认）</option>
+            <option value="visual">视觉坐标（题目画在 canvas 时用）</option>
+          </select>
+        </label>
+        <label class="ctl num">最多翻页
+          <span class="num-wrap"><input id="maxPages" type="number" value="60" min="1" max="300" /><span>页</span></span>
+        </label>
+        <label class="ctl num">翻页后等待
+          <span class="num-wrap"><input id="pageDelay" type="number" value="1200" min="300" max="10000" step="100" /><span>ms</span></span>
+        </label>
+      </div>
+
+      <label class="chk tiny"><input type="checkbox" id="watchOnce" /> 识别一次就停（识别出本页答案后结束监测）</label>
     </div>
 
-    <div class="options sub">
-      <label class="chk tiny">识别方式
-        <select id="recognizeMode">
-          <option value="auto">截图 + 网页文本（默认，更准）</option>
-          <option value="image">只认截图（等同图片模式）</option>
-        </select>
-      </label>
-      <label class="chk tiny">点击方式
-        <select id="clickMode">
-          <option value="dom">DOM 结构（默认）</option>
-          <option value="visual">视觉坐标（题目画在 canvas 时用）</option>
-        </select>
-      </label>
-      <label class="chk tiny">最多翻 <input id="maxPages" type="number" value="60" min="1" max="300" /> 页</label>
-      <label class="chk tiny">翻页后等待 <input id="pageDelay" type="number" value="1200" min="300" max="10000" step="100" /> ms</label>
+    <div class="actions">
+      <button id="go" class="primary" type="button">开始识别并作答</button>
+      <button id="watch" class="primary alt" type="button">开始实时监测（只看答案，不点页面）</button>
     </div>
-
-    <label class="chk tiny"><input type="checkbox" id="watchOnce" /> 识别一次就停（识别出本页答案后结束监测）</label>
-    <button id="go" class="primary">开始识别并作答</button>
-    <button id="watch" class="primary alt">开始实时监测（只看答案，不点页面）</button>
-    <p class="hint" id="watchHint">
+    <p class="hint note" id="watchHint">
       监测模式：程序每隔一会儿看一眼页面，题目变了就重新识别推理，答案显示在下面。
       它<strong>不会点击页面上的任何东西</strong>——选项和翻页都由你自己操作。
     </p>
-    <div id="watchStatus" class="status"></div>
-    <div id="status" class="status"></div>
-    <div class="bar"><div id="bar" class="bar-in"></div></div>
+    <div class="progress-wrap"><div class="bar"><div id="bar" class="bar-in"></div></div></div>
+    <div id="watchStatus" class="status" role="status"></div>
+    <div id="status" class="status" role="status"></div>
   </section>
 
   <section class="card usage" id="usageCard">
     <div class="usage-head">
-      <div><b>模型用量与余额</b> <span class="hint" id="usageWhen"></span></div>
-      <div><button id="usageRefresh" class="ghost">刷新</button></div>
+      <div class="usage-title"><b>模型用量与余额</b><span class="hint" id="usageWhen"></span></div>
+      <button id="usageRefresh" class="ghost small" type="button">刷新</button>
     </div>
     <div class="usage-grid">
       <div class="usage-cell"><div class="usage-label">模型余额</div><div class="usage-val" id="usageBalance">—</div><div class="usage-sub" id="usageBalanceSub"></div></div>
@@ -99,19 +127,30 @@
     </div>
     <div class="usage-detail" id="usageDetail"></div>
     <div class="usage-manual">
-      <label class="chk tiny">手填余额 <input id="manualBalance" type="number" step="0.01" placeholder="例如 12.5" /></label>
-      <label class="chk tiny">单价（每百万 token） 输入 <input id="priceIn" type="number" step="0.01" placeholder="0" /> 输出 <input id="priceOut" type="number" step="0.01" placeholder="0" /></label>
-      <label class="chk tiny">币种 <select id="priceCurrency"><option value="CNY">CNY</option><option value="USD">USD</option></select></label>
-      <span class="hint" id="priceModel"></span>
-      <button id="saveUsageCfg" class="ghost">保存</button>
-      <button id="resetUsage" class="ghost">清零累计</button>
-      <span class="hint" id="usageCfgMsg"></span>
+      <div class="um-title">手动设置 <span>不填则使用 config.json 的值</span></div>
+      <label class="um-field"><span>手填余额</span><input id="manualBalance" type="number" step="0.01" placeholder="例如 12.5" /></label>
+      <label class="um-field"><span>输入单价 <i>/ 每百万 token</i></span><input id="priceIn" type="number" step="0.01" placeholder="0" /></label>
+      <label class="um-field"><span>输出单价 <i>/ 每百万 token</i></span><input id="priceOut" type="number" step="0.01" placeholder="0" /></label>
+      <label class="um-field um-cur"><span>币种</span><select id="priceCurrency"><option value="CNY">CNY ¥</option><option value="USD">USD $</option></select></label>
+      <div class="um-actions">
+        <button id="saveUsageCfg" class="ghost" type="button">保存设置</button>
+        <button id="resetUsage" class="ghost danger" type="button">清零累计</button>
+      </div>
+      <div class="um-msg"><span class="hint" id="priceModel"></span><span class="hint" id="usageCfgMsg"></span></div>
     </div>
-    <p class="hint">Token 统计来自每次模型响应返回的 usage（识图、解题、复核都会计入），累计保存在 out/usage.json。
+    <p class="hint usage-note">Token 统计来自每次模型响应返回的 usage（识图、解题、复核都会计入），累计保存在 out/usage.json。
       余额优先调用服务商的余额接口（DeepSeek 官方支持）；没有余额接口的服务可以在上面手填余额。</p>
   </section>
 
-  <section id="results" class="results"></section>
+  <section id="results" class="results" aria-live="polite">
+    <div class="empty-state" id="emptyState">
+      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11h6M9 15h6"/><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.4A8 8 0 1 1 21 12Z"/></svg>
+      <div class="empty-title">答案会显示在这里</div>
+      <div class="empty-sub">选择上面的输入方式，然后点「开始识别并作答」或「开始实时监测」。</div>
+    </div>
+  </section>
+
+  <footer class="foot">QuizSolver · 本地运行，数据只保存在这台电脑上</footer>
 </main>
 
 <script src="/app.js"></script>
