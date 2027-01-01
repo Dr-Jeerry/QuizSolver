@@ -1037,7 +1037,8 @@ function fmtTok(n) {
 function fmtMoney(v, cur) {
   const n = Number(v);
   if (!Number.isFinite(n)) return '—';
-  return (cur === 'USD' ? '$' : '¥') + (Math.abs(n) >= 1000 ? n.toFixed(0) : n.toFixed(2));
+  const sym = cur === 'USD' ? '$' : cur === 'CNY' ? '¥' : (cur ? cur + ' ' : '¥');
+  return sym + (Math.abs(n) >= 1000 ? n.toFixed(0) : n.toFixed(2));
 }
 
 async function loadUsage(refresh) {
@@ -1051,6 +1052,7 @@ async function loadUsage(refresh) {
     const u = d.usage || {};
     const t = u.totals || {};
     const today = u.today || {};
+    const cur = (u.pricing && u.pricing.currency) || 'CNY';
     const b = d.balance || {};
     const provs = b.providers || [];
     const okProv = provs.find((p) => p.supported);
@@ -1070,8 +1072,8 @@ async function loadUsage(refresh) {
     $('#uTotal').textContent = fmtTok(t.total);
     $('#uTotalSub').textContent = `${t.requests || 0} 次请求 · 入 ${fmtTok(t.prompt)} / 出 ${fmtTok(t.completion)}`;
     $('#uToday').textContent = fmtTok(today.total);
-    $('#uTodaySub').textContent = `${today.date || ''} · 入 ${fmtTok(today.prompt)} / 出 ${fmtTok(today.completion)}`;
-    $('#uCost').textContent = u.priced ? fmtMoney(t.cost, 'CNY') : '未配置单价';
+    $('#uTodaySub').textContent = `${today.date || ''} · 入 ${fmtTok(today.prompt)} / 出 ${fmtTok(today.completion)}` + (u.priced ? ` · 花费 ${fmtMoney(today.cost, cur)}` : '');
+    $('#uCost').textContent = u.priced ? fmtMoney(t.cost, cur) : '未配置单价';
     $('#uCostSub').textContent = u.priced ? '按 config.json 的 pricing 估算' : '在网页界面填写单价';
     $('#usageMini').textContent = `累计 ${fmtTok(t.total)} token`;
   } catch (e) {

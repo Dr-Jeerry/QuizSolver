@@ -1,7 +1,7 @@
 'use strict';
 
 const $ = (s) => document.querySelector(s);
-const state = { tab: 'attach', images: [], selected: '', endpoint: '' };
+const state = { tab: 'attach', images: [], selected: '', endpoint: '', model: '' };
 
 /* ---------- 配置信息 ---------- */
 fetch('/api/config')
@@ -12,6 +12,8 @@ fetch('/api/config')
       (c.visionModel && c.visionModel !== c.model ? ` · 视觉 <b>${escapeHtml(c.visionModel)}</b>` : '') +
       ` · 接口 ${escapeHtml(c.baseURL)} · 密钥 ` +
       (c.hasKey ? '<span style="color:#2fbf71">已配置</span>' : '<span style="color:#e5534b">未配置</span>');
+    state.model = c.model || '';
+    if ($('#priceModel')) $('#priceModel').textContent = state.model ? '当前解题模型：' + state.model : '';
     $('#autoClick').checked = !!c.autoClick;
     $('#autoSubmit').checked = !!c.autoSubmit;
     $('#autoAdvance').checked = !!c.autoAdvance;
@@ -549,6 +551,7 @@ function money(v, cur) {
 }
 
 let usageTimer = null;
+let lastUsage = null;
 
 async function loadUsage(refresh) {
   try {
@@ -564,14 +567,17 @@ async function loadUsage(refresh) {
 
 function renderUsage(u, b) {
   u = u || {};
+  lastUsage = u;
   const t = u.totals || {};
+  // 单价的币种由用户配置决定（CNY / USD / …），不能写死成人民币
+  const cur = (u.pricing && u.pricing.currency) || 'CNY';
   $('#usageTotal').textContent = fmtNum(t.total);
   $('#usageTotalSub').textContent = `输入 ${fmtNum(t.prompt)} · 输出 ${fmtNum(t.completion)} · ${t.requests || 0} 次请求` + (t.cached ? ` · 缓存命中 ${fmtNum(t.cached)}` : '');
   const today = u.today || {};
   $('#usageToday').textContent = fmtNum(today.total);
-  $('#usageTodaySub').textContent = `${today.date || ''} · 输入 ${fmtNum(today.prompt)} · 输出 ${fmtNum(today.completion)}`;
+  $('#usageTodaySub').textContent = `${today.date || ''} · 输入 ${fmtNum(today.prompt)} · 输出 ${fmtNum(today.completion)}` + (u.priced ? ` · 花费 ${money(today.cost, cur)}` : '');
   const priced = !!u.priced;
-  $('#usageCost').textContent = priced ? money(t.cost, 'CNY') : '未配置单价';
+  $('#usageCost').textContent = priced ? money(t.cost, cur) : '未配置单价';
   $('#usageCostSub').textContent = priced ? '按 config.json 的 pricing 折算（估算）' : '在下方填写每百万 token 单价后自动估算';
 
   if (b === null) return; // 只刷新 token 统计时不动余额显示
@@ -598,8 +604,8 @@ function renderUsage(u, b) {
   const detail = [];
   const models = Object.entries(u.byModel || {}).sort((a, b2) => b2[1].total - a[1].total);
   if (models.length) {
-    detail.push('<table><tr><th>模型</th><th>请求</th><th>输入</th><th>输出</th><th>合计</th></tr>' +
-      models.map(([m, x]) => `<tr><td>${escapeHtml(m)}</td><td>${x.requests}</td><td>${fmtNum(x.prompt)}</td><td>${fmtNum(x.completion)}</td><td>${fmtNum(x.total)}</td></tr>`).join('') +
+    detail.push('<table><tr><th>模型</th><th>请求</th><th>输入</th><th>输出</th><th>合计</th>' + (priced ? '<th>花费</th>' : '') + '</tr>' +
+      models.map(([m, x]) => `<tr><td>${escapeHtml(m)}</td><td>${x.requests}</td><td>${fmtNum(x.prompt)}</td><td>${fmtNum(x.completion)}</td><td>${fmtNum(x.total)}</td>` + (priced ? `<td>${x.cost ? money(x.cost, cur) : '—'}</td>` : '') + '</tr>').join('') +
       '</table>');
   }
   $('#usageDetail').innerHTML = detail.join('');
@@ -607,7 +613,8 @@ function renderUsage(u, b) {
   // 手填区回显当前配置
   if (b && b.manual && document.activeElement !== $('#manualBalance')) $('#manualBalance').value = b.manual.amount;
   if (u.pricing) {
-    const first = (u.pricing.models && Object.values(u.pricing.models)[0]) || u.pricing.default || u.pricing['*'] || null;
+    const pm = u.pricing.models || {};
+    const first = pm[state.model] || Object.values(pm)[0] || u.pricing.default || u.pricing['*'] || null;
     if (first && document.activeElement !== $('#priceIn')) $('#priceIn').value = first.input != null ? first.input : '';
     if (first && document.activeElement !== $('#priceOut')) $('#priceOut').value = first.output != null ? first.output : '';
     if (u.pricing.currency && $('#priceCurrency')) $('#priceCurrency').value = u.pricing.currency;
@@ -622,20 +629,25 @@ if ($('#usageCard')) {
       // 取当前解题模型名，作为单价表的 key
       const cfg = await (await fetch('/api/config')).json();
       const model = cfg.model || 'default';
-      const pricing = {};
-      pricing.currency = $('#priceCurrency').value || 'CNY';
-      pricing.models = {};
+      state.model = model;
+      // 在已有单价表的基础上只更新当前解题模型，避免把视觉/复核等其它模型的单价覆盖掉
+      const prev = (lastUsage && lastUsage.pricing) || {};
+      const pricing = Object.assign({}, prev);
+      pricing.currency = $('#priceCurrency').value || prev.currency || 'CNY';
+      pricing.models = Object.assign({}, prev.models || {});
       const pIn = Number($('#priceIn').value);
       const pOut = Number($('#priceOut').value);
       if ($('#priceIn').value !== '' || $('#priceOut').value !== '') {
         pricing.models[model] = { input: Number.isFinite(pIn) ? pIn : 0, output: Number.isFinite(pOut) ? pOut : 0 };
+      } else {
+        delete pricing.models[model];
       }
-      const body = { pricing: Object.keys(pricing.models).length ? pricing : null };
+      const body = { pricing: Object.keys(pricing.models).length ? pricing : (prev.default != null || prev['*'] != null ? pricing : null) };
       if ($('#manualBalance').value !== '') body.balance = { amount: Number($('#manualBalance').value), currency: $('#priceCurrency').value || 'CNY' };
       const r = await fetch('/api/usage/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const d = await r.json();
       if (!d.ok) throw new Error(d.error || '保存失败');
-      msg.textContent = '已保存';
+      msg.textContent = '已保存（' + model + '）';
       loadUsage(true);
     } catch (e) {
       msg.textContent = '保存失败：' + e.message;
@@ -649,11 +661,16 @@ if ($('#usageCard')) {
   loadUsage(false);
   // 每 30 秒刷新一次 token 统计（不重新查余额，避免频繁打接口）
   usageTimer = setInterval(async () => {
+    if (document.hidden) return; // 页面在后台时不白白轮询
     try {
       const d = await (await fetch('/api/usage?balance=0')).json();
       if (d.ok) renderUsage(d.usage, null);
     } catch (_) {}
   }, 30000);
+  // 切回页面时立刻刷新一次（不用等下一个 30 秒）
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) loadUsage(false);
+  });
 }
 
 /* 首次进入自动列出标签页 */
